@@ -4,6 +4,17 @@ import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { createController, validateSource, presets, mimoCatalog } from '../lib/core.js'
+import { parseOpenAIModelSpec } from '../lib/openai-model-specs.js'
+
+const openAIModelSpecs = { refresh: async () => {}, lookup(id) {
+  if (!['gpt-6.2-astra', 'gpt-6.2-sol'].includes(id)) return
+  const details = [
+    `# ${id}`, `Model ID: \x60${id}\x60`, '- Input modalities: text, image',
+    '- 1,050,000 context window', '- Maximum input tokens: 922,000', '- 128,000 max output tokens',
+    '| Responses | `v1/responses` | Supported |', '| Chat Completions | `v1/chat/completions` | Supported |'
+  ].join('\n')
+  return parseOpenAIModelSpec(id, details, ['low','medium','high','xhigh','max'])
+} }
 
 const work = fileURLToPath(new URL('.work/', import.meta.url))
 mkdirSync(work, { recursive: true })
@@ -346,7 +357,7 @@ test('official OpenAI discovery takes model IDs from the live account and uses b
     ]
   }
   const calls = []
-  const controller = createController(f.ctx, f.filename, { fetchModelList: async (url, options) => {
+  const controller = createController(f.ctx, f.filename, { openAIModelSpecs, fetchModelList: async (url, options) => {
     assert.equal(url, baseURL + '/models')
     assert.equal(options.redirect, 'error')
     assert.equal(options.cache, 'no-store')
@@ -360,10 +371,32 @@ test('official OpenAI discovery takes model IDs from the live account and uses b
   } })
   const current = await controller.discover({ provider: 'openai', api: 'openai-responses', baseURL })
   assert.deepEqual(current.models.map(model => model.id), ['future-model-with-new-naming', 'gpt-6.2-sol', 'gpt-6-astra'])
-  assert.equal(current.models[1].inputEvidence, 'unknown')
+  assert.equal(current.models[1].contextWindow, 1050000)
+  assert.equal(current.models[1].inputTokenLimit, 922000)
+  assert.equal(current.models[1].maxTokens, 128000)
+  assert.deepEqual(Object.keys(current.models[1].reasoningCapability.efforts), ['low', 'medium', 'high', 'xhigh', 'max'])
+  assert.equal(current.models[0].inputEvidence, 'unknown')
   assert.deepEqual(current.models[2].input, ['text', 'image'])
   await controller.discover({ provider: 'openai', api: 'openai-completions', baseURL, apiKey: 'temporary-key' })
   assert.deepEqual(calls, [['Bearer secret-original-value', 'test-project'], ['Bearer temporary-key', null]])
+})
+
+test('an existing official route gains the missing capacity, vision and reasoning settings without replacing explicit limits or the default', async () => {
+  const f = fixture()
+  f.providers.openai = {
+    baseURL: 'https://api.openai.com/v1', api: 'openai-responses',
+    models: [{id:'gpt-6.2-astra', maxTokens:8192}, {id:'gpt-6.2-sol'}, {id:'gpt-6.2-sol-healthcare'}]
+  }
+  const controller = createController(f.ctx, f.filename, { openAIModelSpecs })
+  await controller.initialize()
+  const [astra, sol, healthcare] = f.providers.openai.models
+  assert.equal(astra.contextWindow, 1050000)
+  assert.equal(astra.maxTokens, 8192)
+  assert.deepEqual(astra.input, ['text', 'image'])
+  assert.deepEqual(astra.reasoningEfforts, {low:'low',medium:'medium',high:'high',xhigh:'xhigh',max:'max'})
+  assert.equal(sol.maxTokens, 128000)
+  assert.deepEqual(healthcare, {id:'gpt-6.2-sol-healthcare'})
+  assert.equal((await controller.state()).active.model, 'old-model')
 })
 
 test('official OpenAI discovery reports an upstream failure without presenting the bundled catalog or upstream body', async () => {

@@ -1,3 +1,0 @@
-46bbdfffd79dd4f83328debb1b18f6644ac79b9fff2bdf55c79c97b6c69e2a27  dsh-api-switcher-2.3.3.tgz
-58af891a814951683ddcce22f34899a94e2c7455f5982ffbbae76b01160e89d6  release-manifest.json
-8304fa1e4d0213317a26b356972db1fdec03e7e6bfef31eac3923876b54030ec  dsh-api-switcher-2.3.3-Windows.zip

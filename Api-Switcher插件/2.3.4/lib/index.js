@@ -8,7 +8,10 @@ export function apply(ctx, config = {}) {
   const file = config.stateFile || join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'api-switcher', 'state.json')
   const controller = createController(ctx, file)
   let ready
-  const initialize = () => ready ||= controller.initialize().catch(error => { ready = null; throw error })
+  const initialize = () => ready ||= controller.initialize().catch(error => {
+    if (error.name === 'SettingsConflictError') return controller.initialize()
+    throw error
+  }).catch(error => { ready = null; throw error })
   initialize().catch(() => {})
   // Keep the provider's old default when a conversation has no explicit choice.
   // This changes request controls before prepareCall; it never wraps token streams.

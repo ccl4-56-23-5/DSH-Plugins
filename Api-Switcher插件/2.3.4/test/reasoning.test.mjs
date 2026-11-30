@@ -4,6 +4,17 @@ import {reasoningRules,reasoningCapability,reasoningMode,reasoningStamp,applyRea
 test('all published rules are scoped and have valid levels and explicit evidence',()=>{
   for(const r of reasoningRules){assert.ok(r.models.length);assert.ok(r.hosts.length);assert.match(r.source,/^https:/);assert.ok(Object.keys(r.efforts).some(k=>k!=='off'));if(r.defaultEffort)assert.ok(Object.hasOwn(r.efforts,r.defaultEffort));}
 })
+test('official 6.2 exposes the same five efforts over both supported protocols without an off level', () => {
+  for (const model of ['gpt-6.2-astra', 'gpt-6.2-sol']) {
+    const spec = { efforts: ['low','medium','high','xhigh','max'], protocols: ['openai-responses','openai-completions'] }
+    for (const api of ['openai-responses', 'openai-completions']) {
+      const cap = reasoningCapability('https://api.openai.com/v1', api, model, spec)
+      assert.deepEqual(cap.efforts, {low:'low',medium:'medium',high:'high',xhigh:'xhigh',max:'max'})
+    }
+    assert.equal(reasoningCapability('https://relay.test/v1','openai-responses',model,spec).status,'unknown')
+    assert.equal(reasoningCapability('https://api.openai.com/v1','openai-responses',model).status,'unknown')
+  }
+})
 test('MiMo advertises a toggle, not fictitious low medium high tiers',()=>{
   const c=reasoningCapability('https://api.xiaomimimo.com/v1/','openai-completions','mimo-v2.6-flash')
   assert.equal(c.kind,'toggle');assert.deepEqual(c.efforts,{off:null,high:'high'});assert.equal(c.compat.supportsReasoningEffort,false)

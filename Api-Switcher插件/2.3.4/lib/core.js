@@ -4,10 +4,11 @@ import { readMetadata, writeMetadata } from './store.js'
 import { createLogoStore, providerWebsite } from './logos.js'
 import { dirname, join } from 'node:path'
 import { apiyiCatalog, mimoCatalog, catalogFor, normalizeDiscovered, limitFields, validLimit, limitMode } from './capabilities.js'
+import { createOpenAIModelSpecs, isOfficialOpenAI } from './openai-model-specs.js'
 export { apiyiCatalog, mimoCatalog } from './capabilities.js'
 
-export const VERSION = '2.3.3'
-export const RELEASE_VERSION = VERSION + '+13'
+export const VERSION = '2.3.4'
+export const RELEASE_VERSION = VERSION + '+14'
 const openAIModelListURL = 'https://api.openai.com/v1/models'
 export const protocols = [
   { id: 'openai-completions', name: 'OpenAI Chat Completions' },
@@ -91,6 +92,15 @@ export function safeMessage(error, secrets = []) {
 export function createController(ctx, stateFile, options = {}) {
   const saveMetadata = options.writeMetadata || writeMetadata
   const fetchModelList = options.fetchModelList || globalThis.fetch
+  const openAISpecs = options.openAIModelSpecs || createOpenAIModelSpecs(join(dirname(stateFile), 'openai-model-specs.json'))
+  const providerSpec = (baseURL, id, api) => {
+    if (!isOfficialOpenAI(baseURL)) return catalogFor(baseURL)?.models.find(model => model.id === id)
+    const spec = openAISpecs.lookup(id)
+    if (spec?.protocols.includes(api)) return spec
+  }
+  const providerIds = (metadata, providers = {}) => new Set([
+    ...metadata.managed, ...Object.keys(providers).filter(id => isOfficialOpenAI(providers[id]?.baseURL))
+  ])
   const logos = options.logos || createLogoStore(join(dirname(stateFile), 'icons'))
   let queue = Promise.resolve()
   const serialize = work => {
@@ -144,7 +154,7 @@ export function createController(ctx, stateFile, options = {}) {
           try { resolved = await ctx.llm.resolveModelInfo(id, model.id) } catch (error) { modelError = safeMessage(error) }
         }
         const configured = raw?.models?.find(m => m.id === model.id) || raw?.modelOverrides?.[model.id]
-        const catalog = catalogFor(config.baseURL)?.models.find(m => m.id === model.id)
+        const catalog = providerSpec(config.baseURL, model.id, config.api)
         const mode = preferences.modelInputModes?.[model.id] || (configured?.input ? 'manual' : 'auto')
         const effectiveInput = model.inputModalities ?? configured?.input
         const efforts = (resolved || model).reasoning?.efforts?.map(v => String(v.id)) || (configured?.reasoningEfforts && typeof configured.reasoningEfforts === 'object' ? Object.keys(configured.reasoningEfforts) : undefined)
@@ -155,12 +165,13 @@ export function createController(ctx, stateFile, options = {}) {
           if (validLimit(effective)) effectiveLimits[field] = effective
           if (modes[field] !== 'default' && validLimit(configured?.[field])) limits[field] = configured[field]
           else if (modes[field] === 'auto' && validLimit(catalog?.[field])) limits[field] = catalog[field]
-          evidence[field] = modes[field] === 'manual' ? 'manual' : modes[field] === 'default' ? 'host-default' : preferences.modelLimitEvidence?.[model.id]?.[field] || (catalog?.[field] ? catalog.limitEvidence?.[field] || 'catalog' : 'unknown')
+          evidence[field] = modes[field] === 'manual' ? 'manual' : modes[field] === 'default' ? 'host-default' : preferences.modelLimitEvidence?.[model.id]?.[field] || (catalog?.[field] ? catalog.source || catalog.limitEvidence?.[field] || 'catalog' : 'unknown')
         }
         return {
         available: availableIds.has(model.id) && !modelError, modelError, discoveryEndpoint: config.baseURL, automaticLimits: Object.fromEntries(limitFields.filter(f => validLimit(catalog?.[f] ?? preferences.modelAutoLimits?.[model.id]?.[f])).map(f => [f,catalog?.[f] ?? preferences.modelAutoLimits?.[model.id]?.[f]])), limitModes: modes, limitEvidence: evidence, effectiveLimits, ...limits,
         capacityWarning: !raw ? undefined : !limits.contextWindow ? '未确认该线路上下文容量；DSH当前值可能是回退默认值。' : effectiveLimits.contextWindow !== limits.contextWindow ? '已配置容量与DSH当前生效值不同，请刷新并核对宿主。' : undefined,
-        ...publicReasoning(preferences,configured || {id:model.id},config.baseURL,config.api),
+        ...publicReasoning(preferences,configured || {id:model.id},config.baseURL,config.api,catalog,raw),
+        ...(catalog?.source ? { specSource: catalog.source, inputTokenLimit: catalog.inputTokenLimit } : {}),
         id: model.id, name: model.name || model.id, enabled: !Array.isArray(preferences.enabledModels) || preferences.enabledModels.includes(model.id),
 
         inputMode: mode, inputEvidence: mode === 'manual' ? 'manual' : [preferences.modelInputEvidence?.[model.id], catalog?.inputEvidence, effectiveInput?.includes('image') ? 'host' : undefined].find(v => v && v !== 'unknown') || 'unknown',
@@ -236,6 +247,11 @@ export function createController(ctx, stateFile, options = {}) {
   async function initialize() {
     return serialize(async () => {
       const metadata = readMetadata(stateFile)
+      const officialProfiles = Object.values(piView()?.value?.providers || {}).filter(profile => isOfficialOpenAI(profile.baseURL))
+      if (officialProfiles.length) {
+        const active = ctx.agentDefaultModel.currentSelection()?.model
+        await openAISpecs.refresh([active, ...officialProfiles.flatMap(profile => (profile.models || []).map(model => model.id))])
+      }
       // Repair only the old bundled text-only defaults, once per provider.
       const repairView = piView()
       if (repairView && ctx.settings.writable) {
@@ -261,27 +277,32 @@ export function createController(ctx, stateFile, options = {}) {
       const capacityView = piView()
       if (capacityView && ctx.settings.writable) {
         const ops = []
-        for (const id of metadata.managed) {
-          const profile = capacityView.value.providers?.[id], catalog = catalogFor(profile?.baseURL)
-          if (!catalog || !Array.isArray(profile.models)) continue
+        for (const id of providerIds(metadata, capacityView.value.providers)) {
+          const profile = capacityView.value.providers?.[id], official = isOfficialOpenAI(profile?.baseURL)
+          if (!Array.isArray(profile?.models)) continue
           const pref = metadata.providers[id] || {}, modes = {...pref.modelLimitModes}, auto = {...pref.modelAutoLimits}, evidence = {...pref.modelLimitEvidence}
+          const inputModes = {...pref.modelInputModes}, inputEvidence = {...pref.modelInputEvidence}
           let changed = false
           const models = profile.models.map(old => {
-            const known = catalog.models.find(m => m.id === old.id), entry = {...old}
+            const known = providerSpec(profile.baseURL, old.id, profile.api), entry = {...old}
+            if (!known) return old
             modes[old.id] = {...modes[old.id]}; auto[old.id] = {...auto[old.id]}; evidence[old.id] = {...evidence[old.id]}
             for (const field of limitFields) {
               const mode = limitMode(pref, old, field); modes[old.id][field] = mode
               if (mode !== 'auto' || !validLimit(known?.[field])) continue
-              entry[field] = known[field]; auto[old.id][field] = known[field]; evidence[old.id][field] = known.limitEvidence?.[field] || 'catalog'
+              entry[field] = known[field]; auto[old.id][field] = known[field]; evidence[old.id][field] = known.source || known.limitEvidence?.[field] || 'catalog'
             }
             // Never destroy a manual limit or install an invalid pair.
             if (entry.contextWindow && entry.maxTokens && entry.maxTokens >= entry.contextWindow) return old
+            if (official && known.input && (inputModes[old.id] === 'auto' || (!inputModes[old.id] && !old.input))) {
+              entry.input = [...known.input]; inputModes[old.id] = 'auto'; inputEvidence[old.id] = known.source
+            }
             if (JSON.stringify(entry) !== JSON.stringify(old)) changed = true
             return entry
           })
           if (changed) {
             ops.push({op:'set',path:['providers',id],value:{...profile,models}})
-            metadata.providers[id] = {...pref,modelLimitModes:modes,modelAutoLimits:auto,modelLimitEvidence:evidence}
+            metadata.providers[id] = {...pref,modelLimitModes:modes,modelAutoLimits:auto,modelLimitEvidence:evidence,modelInputModes:inputModes,modelInputEvidence:inputEvidence}
           }
         }
         if (ops.length) await persistProfiles(capacityView, ops, metadata)
@@ -289,14 +310,17 @@ export function createController(ctx, stateFile, options = {}) {
       const reasoningView = piView()
       if (reasoningView && ctx.settings.writable) {
         const ops=[]
-        for(const id of metadata.managed) {
+        for(const id of providerIds(metadata, reasoningView.value.providers)) {
           const profile=reasoningView.value.providers?.[id]
           if(!Array.isArray(profile?.models))continue
           const pref=metadata.providers[id]||{}, modes={...pref.modelReasoningModes}, owned={...pref.modelAutoReasoning}
           const models=profile.models.map(old=>{
+            const spec=providerSpec(profile.baseURL,old.id,profile.api)
+            if(isOfficialOpenAI(profile.baseURL)&&!spec&&!owned[old.id])return old
             const mode=reasoningMode(pref,old,profile); modes[old.id]=mode
             if(mode!=='auto')return old
-            const cap=reasoningCapability(profile.baseURL,profile.api,old.id)
+            const cap=reasoningCapability(profile.baseURL,profile.api,old.id,spec)
+            if(isOfficialOpenAI(profile.baseURL)&&cap.status==='unknown'&&owned[old.id])return old
             const next=applyReasoning(old,cap,mode,owned[old.id])
             if(cap.status==='documented')owned[old.id]=reasoningStamp(next,Object.keys(cap.compat));else delete owned[old.id]
             return next
@@ -356,7 +380,7 @@ export function createController(ctx, stateFile, options = {}) {
           const draft = input.source.models[index]
           modelLimitModes[m.id] = {}; modelAutoLimits[m.id] = {}; modelLimitEvidence[m.id] = {}
           const old = existing?.models?.find(row => row.id === m.id) || existing?.modelOverrides?.[m.id] || {id:m.id}
-          const known = catalogFor(source.baseURL)?.models.find(v => v.id === m.id)
+          const known = providerSpec(source.baseURL, m.id, source.api)
           for (const field of limitFields) {
             const explicit = Object.hasOwn(draft, field), cleared = draft[field] === null || draft[field] === ''
             const mode = draft.limitModes?.[field] || (cleared ? 'default' : explicit ? 'manual' : limitMode(pref,old,field))
@@ -367,7 +391,7 @@ export function createController(ctx, stateFile, options = {}) {
               const evidence = draft.limitEvidence?.[field]
               const discovered = evidence === 'discovery' && validLimit(draft[field]) && (!endpointChanged || draft.discoveryEndpoint === source.baseURL)
               const n = discovered ? draft[field] : known?.[field] ?? (!endpointChanged ? pref.modelAutoLimits?.[m.id]?.[field] : undefined)
-              if (validLimit(n)) { entry[field] = n; modelAutoLimits[m.id][field] = n; modelLimitEvidence[m.id][field] = discovered ? 'discovery' : known?.limitEvidence?.[field] || pref.modelLimitEvidence?.[m.id]?.[field] || 'catalog' }
+              if (validLimit(n)) { entry[field] = n; modelAutoLimits[m.id][field] = n; modelLimitEvidence[m.id][field] = discovered ? 'discovery' : known?.source || known?.limitEvidence?.[field] || pref.modelLimitEvidence?.[m.id]?.[field] || 'catalog' }
             } else {
               if (explicit && !validLimit(draft[field])) throw fault('手动Token限制需填写正整数。')
               if (!validLimit(entry[field])) throw fault('手动Token限制需填写正整数。')
@@ -377,7 +401,6 @@ export function createController(ctx, stateFile, options = {}) {
           if (entry.contextWindow && entry.maxTokens && entry.maxTokens >= entry.contextWindow) throw fault('最大输出必须小于上下文窗口，为输入保留空间。')
           if (draft.inputMode === 'auto') {
             delete entry.input
-            const known = catalogFor(source.baseURL)?.models.find(v => v.id === m.id)
             const discovered = ['discovery', 'host'].includes(draft.inputEvidence) && (!endpointChanged || draft.discoveryEndpoint === source.baseURL) ? m.input : undefined
             if (discovered || known?.input) entry.input = [...(discovered || known.input)]
           }
@@ -389,7 +412,7 @@ export function createController(ctx, stateFile, options = {}) {
             return entry
           }
           if(old.reasoningEfforts!==undefined)entry.reasoningEfforts=clone(old.reasoningEfforts);else delete entry.reasoningEfforts
-          const cap=reasoningCapability(source.baseURL,source.api,m.id)
+          const cap=reasoningCapability(source.baseURL,source.api,m.id,known)
           const next=applyReasoning(entry,cap,mode,pref.modelAutoReasoning?.[m.id])
           if(mode==='auto'&&cap.status==='documented')modelAutoReasoning[m.id]=reasoningStamp(next,Object.keys(cap.compat))
           return next
@@ -547,8 +570,7 @@ export function createController(ctx, stateFile, options = {}) {
       provider = undefined
       stored = undefined
     }
-    const endpoint = new URL(baseURL)
-    const officialOpenAI = endpoint.origin === 'https://api.openai.com' && ['/v1', '/'].includes(endpoint.pathname) && input.api !== 'anthropic-messages'
+    const officialOpenAI = isOfficialOpenAI(baseURL) && input.api !== 'anthropic-messages'
     let storedKey
     try {
       const credentials = ctx.get('credentials')
@@ -578,11 +600,22 @@ export function createController(ctx, stateFile, options = {}) {
           known = new Map(bundled.map(model => [model.id, model]))
         } catch {}
         const newestFirst = data.sort((a, b) => (Number(b?.created) || 0) - (Number(a?.created) || 0))
-        const models = normalizeDiscovered(newestFirst.map(model => ({ ...known.get(model?.id), ...model })), baseURL).slice(0, 500)
+        await openAISpecs.refresh(newestFirst.map(model => model?.id), true)
+        const models = normalizeDiscovered(newestFirst.map(model => ({ ...known.get(model?.id), ...model })), baseURL).slice(0, 500).map(model => {
+          const spec = providerSpec(baseURL, model.id, input.api)
+          if (!spec) return model
+          return {
+            ...model, name: spec.name, contextWindow: spec.contextWindow, maxTokens: spec.maxTokens,
+            input: spec.input, inputEvidence: spec.source, inputTokenLimit: spec.inputTokenLimit, specSource: spec.source,
+            limitEvidence: {contextWindow: spec.source, maxTokens: spec.source},
+            reasoningMode: 'auto', reasoningCapability: reasoningCapability(baseURL, input.api, model.id, spec)
+          }
+        })
+        const documented = models.filter(model => model.specSource).length
         return {
           models,
           message: models.length
-            ? `已从OpenAI实时目录同步${models.length}个模型，新模型默认停用。`
+            ? `已从OpenAI实时目录同步${models.length}个模型，${documented}个带官方规格。新模型默认停用。`
             : 'OpenAI实时目录未返回可用模型，请核对API项目权限。'
         }
       }
@@ -597,7 +630,7 @@ export function createController(ctx, stateFile, options = {}) {
     if(!model || profile.reasoning!==undefined)return config
     const pref=readMetadata(stateFile).providers[config.provider]||{}
     if(reasoningMode(pref,model)!=='auto')return config
-    const cap=reasoningCapability(profile.baseURL,profile.api,model.id)
+    const cap=reasoningCapability(profile.baseURL,profile.api,model.id,providerSpec(profile.baseURL,model.id,profile.api))
     if(cap.defaultEffort && model.reasoningEfforts && Object.hasOwn(model.reasoningEfforts,cap.defaultEffort))return {...config,reasoningEffort:cap.defaultEffort}
     return config
   }

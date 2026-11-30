@@ -1,5 +1,7 @@
 // Capabilities are matched by endpoint AND protocol AND exact model ID.
 // Never infer reseller capabilities from an upstream model name alone.
+import { isOfficialOpenAI } from './openai-model-specs.js'
+
 const chat = 'openai-completions', responses = 'openai-responses', anthropic = 'anthropic-messages'
 const openai = 'https://developers.openai.com/api/docs/guides/reasoning'
 const mimo = 'https://mimo.mi.com/docs/en-US/api/chat/openai-api'
@@ -26,7 +28,17 @@ export const reasoningRules = [
   ].map(({models,list})=>({hosts:['api.apiyi.com','api.anthropic.com'],paths:[''],api:anthropic,models,kind:'levels',efforts:{off:null,...levels(list)},compat:{forceAdaptiveThinking:true},defaultEffort:'off',source:apiDoc+'claude-effort-thinking'}))
 ]
 function endpoint(baseURL) { try {const u=new URL(baseURL);if(u.protocol!=='https:'||u.port||u.username||u.password||u.search||u.hash)return;return {host:u.hostname,path:u.pathname.replace(/\/+$/,'')}}catch{} }
-export function reasoningCapability(baseURL,api,id) {
+export function reasoningCapability(baseURL,api,id,officialSpec) {
+  const spec = isOfficialOpenAI(baseURL) && officialSpec
+  if (spec?.efforts?.length) {
+    if (!spec.protocols.includes(api)) return {kind:'unknown',status:'protocol-required',protocols:spec.protocols,message:'此模型的思考档位适用于其官方支持的协议。'}
+    return {
+      kind: 'levels', status: 'documented', protocols: spec.protocols, source: spec.source,
+      efforts: levels(spec.efforts.map(effort => effort === 'none' ? 'off' : effort)),
+      compat: api === chat ? {...openaiCompat, supportsDeveloperRole:true, maxTokensField:'max_completion_tokens'} : {},
+      message: 'OpenAI官方规格提供以下思考档位。'
+    }
+  }
   const u=endpoint(baseURL)
   const candidates=u&&['','/v1'].includes(u.path)?reasoningRules.filter(r=>r.hosts.includes(u.host)&&r.models.includes(id)):[]
   const rule=candidates.find(r=>r.api===api&&r.paths.includes(u.path))
@@ -71,7 +83,7 @@ export function applyReasoning(model,cap,mode,previous) {
   }
   return next
 }
-export function publicReasoning(pref,model,baseURL,api) {
-  const mode=reasoningMode(pref,model),cap=reasoningCapability(baseURL,api,model.id)
+export function publicReasoning(pref,model,baseURL,api,spec,profile) {
+  const mode=reasoningMode(pref,model,profile),cap=reasoningCapability(baseURL,api,model.id,spec)
   return {reasoningMode:mode,reasoningCapability:{...cap,...mode==='manual'?{kind:'manual',status:'manual',message:'保留现有手动配置；未将其标记为自动验证能力。'}:mode==='default'?{kind:'default',status:'default',message:'使用DSH或供应商默认，未自动配置思考控制。'}:{}}}
 }

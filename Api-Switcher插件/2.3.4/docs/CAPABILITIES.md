@@ -2,6 +2,8 @@
 
 OpenAI官方线路同步时访问账户的实时模型列表，按接口返回的ID发现模型。DSH内置目录可以为匹配的ID补充容量和输入能力。其他线路仍由DSH适配器发现。已有模型同步会更新自动字段，缺失字段不会抹掉已有证据。名称、启用范围和每个手工字段独立保留。
 
+OpenAI官方线路同时读取公开目录中带思考档位的模型和对应的详情页，并缓存通过ID、协议及规格校验的数据。不需要给公开规格请求提供API密钥。GPT-6.2 Astra和Sol的上下文窗口为1,050,000tokens、最大输入为922,000tokens、最大输出为128,000tokens，支持文字和图片输入。设置页会同时显示配置的容量和DSH当前生效值。[Astra规格](https://developers.openai.com/api/docs/models/gpt-6.2-astra) · [Sol规格](https://developers.openai.com/api/docs/models/gpt-6.2-sol)
+
 ## 容量来源
 
 1. 接口或宿主目录明确提供的容量。

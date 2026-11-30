@@ -1,6 +1,8 @@
 # 思考控制
 
-自动适配按 HTTPS 地址、协议和模型 ID 匹配下表。适配表以外的组合使用供应商默认，或由用户手动配置参数。
+自动适配以HTTPS地址、协议和模型ID为依据。OpenAI官方线路从公开规格获取可用档位，其他已核实线路见下表。缺少规格时使用供应商默认或保留手动设置。
+
+GPT-6.2 Astra与Sol的标准模型支持`low`、`medium`、`high`、`xhigh`和`max`。保存已启用的模型后，在会话模型菜单中选择该模型，再使用「推理等级」。[OpenAI部署说明](https://developers.openai.com/api/docs/guides/deployment-checklist)
 
 |组合|界面|实际请求|
 |---|---|---|
