@@ -6,8 +6,9 @@ import { dirname, join } from 'node:path'
 import { apiyiCatalog, mimoCatalog, catalogFor, normalizeDiscovered, limitFields, validLimit, limitMode } from './capabilities.js'
 export { apiyiCatalog, mimoCatalog } from './capabilities.js'
 
-export const VERSION = '2.3.2'
-export const RELEASE_VERSION = VERSION + '+12'
+export const VERSION = '2.3.3'
+export const RELEASE_VERSION = VERSION + '+13'
+const openAIModelListURL = 'https://api.openai.com/v1/models'
 export const protocols = [
   { id: 'openai-completions', name: 'OpenAI Chat Completions' },
   { id: 'openai-responses', name: 'OpenAI Responses' },
@@ -89,6 +90,7 @@ export function safeMessage(error, secrets = []) {
 
 export function createController(ctx, stateFile, options = {}) {
   const saveMetadata = options.writeMetadata || writeMetadata
+  const fetchModelList = options.fetchModelList || globalThis.fetch
   const logos = options.logos || createLogoStore(join(dirname(stateFile), 'icons'))
   let queue = Promise.resolve()
   const serialize = work => {
@@ -538,20 +540,55 @@ export function createController(ctx, stateFile, options = {}) {
     const pi = piView()
     if (!pi) throw fault('模型发现服务不可用。', 503, 'NO_DISCOVERY')
     let provider = input.provider ? providerId(input.provider) : undefined
+    let stored = provider && pi.value.providers?.[provider]
     // A stored key is sent only to the endpoint and protocol it was saved for.
-    if (provider && !apiKey) {
-      const stored = pi.value.providers?.[provider]
-      if (stored && (stored.baseURL?.replace(/\/+$/, '') !== baseURL || stored.api !== input.api)) throw fault('草稿地址或协议已改变，请重新输入该地址的密钥后获取模型。', 400, 'DRAFT_CREDENTIAL_REQUIRED')
+    if (stored && (stored.baseURL?.replace(/\/+$/, '') !== baseURL || stored.api !== input.api)) {
+      if (!apiKey) throw fault('草稿地址或协议已改变，请重新输入该地址的密钥后获取模型。', 400, 'DRAFT_CREDENTIAL_REQUIRED')
+      provider = undefined
+      stored = undefined
     }
-    if (provider && apiKey) {
-      const stored = pi.value.providers?.[provider]
-      if (stored && (stored.baseURL?.replace(/\/+$/, '') !== baseURL || stored.api !== input.api)) provider = undefined
-    }
-    const storedRef = provider && pi.value.providers?.[provider]?.apiKeyEnv
-    const storedKey = storedRef ? (await ctx.get('credentials')?.resolve(storedRef))?.value : undefined
+    const endpoint = new URL(baseURL)
+    const officialOpenAI = endpoint.origin === 'https://api.openai.com' && ['/v1', '/'].includes(endpoint.pathname) && input.api !== 'anthropic-messages'
+    let storedKey
     try {
-      const models = await ctx.llm.discoverModels(pi.ns, { ...(provider ? { provider } : {}), api: input.api, baseURL, ...(apiKey ? { apiKey } : {}) }, AbortSignal.timeout(15000))
-      return { models: normalizeDiscovered(models, baseURL).slice(0, 500), ...models.length ? {} : { message: '接口未返回模型；仍可手工输入模型ID。' } }
+      const credentials = ctx.get('credentials')
+      const signal = AbortSignal.timeout(15000)
+      if (officialOpenAI) {
+        const headers = new Headers(stored?.headers)
+        headers.set('accept', 'application/json')
+        if (!apiKey && (stored?.apiKeyEnv || !headers.has('authorization'))) {
+          const ref = stored?.apiKeyEnv || 'OPENAI_API_KEY'
+          storedKey = (await credentials?.resolve(ref))?.value ?? process.env[ref]
+        }
+        const key = apiKey || keyInput(storedKey?.trim())
+        if (key) headers.set('authorization', `Bearer ${key}`)
+        if (!headers.has('authorization')) throw new Error('请填写可访问模型目录的OpenAI API密钥。')
+        const response = await fetchModelList(openAIModelListURL, { headers, signal, cache: 'no-store', redirect: 'error' })
+        if (!response.ok) {
+          await response.body?.cancel()
+          const hint = [401, 403].includes(response.status) ? '，请核对OpenAI API密钥及项目权限' : ''
+          throw new Error(`OpenAI实时模型目录请求失败（HTTP ${response.status}${hint}）。`)
+        }
+        const { data } = await response.json().catch(() => null) || {}
+        if (!Array.isArray(data)) throw new Error('OpenAI实时模型目录返回了无法识别的数据。')
+        // DSH may supplement metadata for live IDs. Its bundled catalog never supplies membership.
+        let known = new Map()
+        try {
+          const bundled = await ctx.llm.discoverModels(pi.ns, { provider: 'openai' }, signal)
+          known = new Map(bundled.map(model => [model.id, model]))
+        } catch {}
+        const newestFirst = data.sort((a, b) => (Number(b?.created) || 0) - (Number(a?.created) || 0))
+        const models = normalizeDiscovered(newestFirst.map(model => ({ ...known.get(model?.id), ...model })), baseURL).slice(0, 500)
+        return {
+          models,
+          message: models.length
+            ? `已从OpenAI实时目录同步${models.length}个模型，新模型默认停用。`
+            : 'OpenAI实时目录未返回可用模型，请核对API项目权限。'
+        }
+      }
+      if (stored?.apiKeyEnv) storedKey = (await credentials?.resolve(stored.apiKeyEnv))?.value
+      const models = normalizeDiscovered(await ctx.llm.discoverModels(pi.ns, { ...(provider ? { provider } : {}), api: input.api, baseURL, ...(apiKey ? { apiKey } : {}) }, signal), baseURL).slice(0, 500)
+      return { models, ...models.length ? {} : { message: '接口未返回模型；仍可手工输入模型ID。' } }
     } catch (error) { throw fault(safeMessage(error, [apiKey, storedKey]), 400, 'DISCOVERY_FAILED') }
   }
   function withReasoningDefault(config) {

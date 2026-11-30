@@ -334,6 +334,48 @@ test('discovery errors mask non-sk stored credential values',async()=>{
   await assert.rejects(f.controller.discover({provider:'existing',api:draft.api,baseURL:draft.baseURL}),e=>!e.message.includes('secret-original-value'))
 })
 
+test('official OpenAI discovery takes model IDs from the live account and uses bundled metadata only for matching IDs', async () => {
+  const f = fixture()
+  const baseURL = 'https://api.openai.com/v1'
+  f.providers.openai = { ...f.providers.existing, baseURL, api: 'openai-responses', headers: { 'OpenAI-Project': 'test-project' } }
+  f.ctx.llm.discoverModels = async (_ns, input) => {
+    assert.deepEqual(input, { provider: 'openai' })
+    return [
+      { id: 'gpt-6-astra', name: 'GPT-6 Astra', inputModalities: ['text', 'image'] },
+      { id: 'bundled-only' }
+    ]
+  }
+  const calls = []
+  const controller = createController(f.ctx, f.filename, { fetchModelList: async (url, options) => {
+    assert.equal(url, baseURL + '/models')
+    assert.equal(options.redirect, 'error')
+    assert.equal(options.cache, 'no-store')
+    calls.push([options.headers.get('authorization'), options.headers.get('openai-project')])
+    return Response.json({ data: [
+      { id: 'gpt-6-astra', created: 1 },
+      { id: 'gpt-6.2-sol', created: 2 },
+      { id: 'future-model-with-new-naming', created: 3 },
+      null, { id: 'gpt-6.2-sol' }
+    ] })
+  } })
+  const current = await controller.discover({ provider: 'openai', api: 'openai-responses', baseURL })
+  assert.deepEqual(current.models.map(model => model.id), ['future-model-with-new-naming', 'gpt-6.2-sol', 'gpt-6-astra'])
+  assert.equal(current.models[1].inputEvidence, 'unknown')
+  assert.deepEqual(current.models[2].input, ['text', 'image'])
+  await controller.discover({ provider: 'openai', api: 'openai-completions', baseURL, apiKey: 'temporary-key' })
+  assert.deepEqual(calls, [['Bearer secret-original-value', 'test-project'], ['Bearer temporary-key', null]])
+})
+
+test('official OpenAI discovery reports an upstream failure without presenting the bundled catalog or upstream body', async () => {
+  const f = fixture()
+  const controller = createController(f.ctx, f.filename, {
+    fetchModelList: async () => new Response('secret-upstream-message', { status: 403 })
+  })
+  await assert.rejects(controller.discover({ api: 'openai-completions', baseURL: 'https://api.openai.com/v1', apiKey: 'test-key' }),
+    error => error.code === 'DISCOVERY_FAILED' && error.message.includes('403') && !error.message.includes('secret-upstream-message'))
+  assert.equal(f.calls.length, 0)
+})
+
 test('connection test rejects truncated visible text and does not report it as success',async()=>{
   const f=fixture();f.ctx.llm.stream=async function*(){yield {type:'text-delta',text:'O'};yield {type:'finish',reason:{kind:'max-tokens'}}}
   assert.equal((await f.controller.test({provider:'existing',model:'old-model'})).success,false)
