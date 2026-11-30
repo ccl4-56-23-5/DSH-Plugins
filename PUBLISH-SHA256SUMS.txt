@@ -54,7 +54,7 @@ af72030a4a6fef4197913be35f34fa8b67520da73f4c97f8a5a5d34cc94f0630  Api-Switcher�
 fa8e9e64b53e55b622246ecf3de4c47b264df447e312998bef7f5e9a8cbff5a5  Api-Switcher插件/2.3.4/qa/host-reasoning-contract.cjs
 ce743e2794424c3ff40c1e55dc090962c00675ab9deaad8a32d1d9f2323f6e43  Api-Switcher插件/2.3.4/qa/live-summary.json
 d110b50b1a11091462c6cd2ccf60fd642702bc97238f6f69e65fb66b27349991  Api-Switcher插件/2.3.4/qa/wire-result.json
-e9037226eb2a3784479afff646a3aff9ccc69f6f624b9d85f2353b6e70518aba  Api-Switcher插件/2.3.4/README.md
+9a5b928bb4ad4bc204879dce71fa412e4ec7a8c2475e3437d2e285fe18777872  Api-Switcher插件/2.3.4/README.md
 93af1ccc5f461da39082001db379351ebcbdf5f3aba58db318ebbba4864cc0cd  Api-Switcher插件/2.3.4/screenshots.json
 69fd814b5579504ff1f527e7900b91dc3134a4e4a3e7fd4bac6fd2628a2092a3  Api-Switcher插件/2.3.4/scripts/build-release.mjs
 fcfc23f2520a8f0e28ea3b261a00ae779929368b82832b2de2bf1ec4cf1c276b  Api-Switcher插件/2.3.4/scripts/check-project.mjs
@@ -79,7 +79,7 @@ e5b182b2fccc24c632788ed1e86a45e7a927d801bdf11c1b6b2a831854678826  Api-Switcher�
 44809322781697088bf4cf5a776b6161878701789bc44ea6777707dfbdf4922e  Api-Switcher插件/2.3.4/THIRD_PARTY_NOTICES.md
 8301709b831a7b6f66926f8fc91c82cc3b1a2b1dd0520b59cf54dfa508478f9e  Api-Switcher插件/2.3.4/Verify-Package.mjs
 6595dc6e997d548858e1ff44921045017f112fe0dcd5eddf0047f58ed9e9d5f7  Api-Switcher插件/2.3.4/安装.cmd
-5ebe289e37c2ffcd52e76c5c7e00242af5b303ae915bd8e7c3a916047c63bd24  Api-Switcher插件/README.md
+da45d72e1785ed3b68330d79e6a49a79356a1c2041be0aef39712e23af255f1d  Api-Switcher插件/README.md
 260a66994fc9e7470307885b9f68ded2cce9d608e703200df495db7a67ada5c2  DSH控制桥插件/1.0.1/assets/branding.json
 fc8a1e5bc64aa36a23392f7748f3ad3b5a3865109f55a55828533dd7e7a42a4e  DSH控制桥插件/1.0.1/assets/logo-master.png
 700a17d721ea66caf6357272cb944afc135b861d614aa7211726cf13cd7929d2  DSH控制桥插件/1.0.1/cordis.patch.yml
@@ -104,7 +104,7 @@ a3e4c2c2e9c1afcdbad7db7dfab2ed438c49d66b7284e6e8523ccbc31f575cbe  DSH控制桥�
 8698bc4443b885e61de72690623d97abb0f1596ddd8bd58283ef299ebeddb71f  DSH控制桥插件/1.0.1/VALIDATION.md
 28d88aa4db2208beaa8c095f5259eb87087d535843f2d6cfd200020a60c19bc1  DSH控制桥插件/README.md
 5ca2920d4f56954100c8f365461aba7b6c6154da49734f7b2703d9275ad49d11  LICENSE
-e02c2f869212a6656acf79565ab008934ab1ab0afb0ab2fb00d94b682a858a6c  README.md
+8673933ce37a035e9ccfa2865d9e34b30cdbfd23de75711de5be995c3a2e7305  README.md
 1bcd85d03c846773fbf9d8fd5aa3b3f807a9eba221dca81483ae5a66755167a8  scripts/check-repository.mjs
 f9373e92aa5ae75b7d9f3385c07b29a21ada31aeb5b4ed776f42a7de6d2d1eb2  scripts/publish-releases.mjs
 0d0551cb95a4a51c093b7b508dc5b04933cc21909636b102323c6304694681a7  scripts/release-policy.mjs

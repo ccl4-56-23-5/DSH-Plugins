@@ -4,7 +4,7 @@
 
 在一个设置页管理 API 供应商，在会话输入框旁搜索和切换模型。支持官方 API、兼容接口、聚合供应商和 DSH 原生账号。
 
-当前测试版 **2.3.4+14**。OpenAI官方线路同步账户模型，并从公开规格获取上下文容量、输入输出上限、图片输入和思考档位。
+当前版本 **2.3.4+14**。OpenAI官方线路同步账户模型，并从公开规格获取上下文容量、输入输出上限、图片输入和思考档位。
 
 [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/api-switcher-v2.3.4) · [安装](docs/INSTALLATION.md) · [使用指南](docs/USER_GUIDE.md) · [更新记录](CHANGELOG.md)
 
