@@ -49,7 +49,7 @@ async function json(req) {
   } catch { throw fault('JSON 请求格式无效。'); }
 }
 
-export function makeRoute(session, bridgeFile) {
+export function makeRoute(session, bridgeFile, login) {
   const logo = new URL('./assets/logo.png', import.meta.url);
   return {
     kind: 'prefix',
@@ -86,9 +86,20 @@ export function makeRoute(session, bridgeFile) {
         } else if (path === ROOT + '/account') {
           if (req.headers['x-dsh-lanzou'] !== '1') throw fault('需要 DSH 插件设置页请求。', 403);
           const { action, cookie } = await json(req);
-          if (action === 'connect') value = await session.connect(cookie);
-          else if (action === 'status') value = await session.status();
-          else if (action === 'disconnect') value = await session.disconnect();
+          if (action === 'connect' && !login?.supported) value = await session.connect(cookie);
+          else if (action === 'status') {
+            const options = { loginSupported: login?.supported ?? false, login: login?.state() };
+            try { value = { ...options, ...await session.status() }; }
+            catch (error) {
+              value = { ...options, connected: null, message: error.status ? error.message : '无法核对蓝奏云登录状态。' };
+            }
+          } else if (action === 'disconnect') {
+            login?.cancel();
+            value = await session.disconnect();
+          }
+          else if (action === 'login-start' && login) value = login.start();
+          else if (action === 'login-state' && login) value = login.state();
+          else if (action === 'login-cancel' && login) value = login.cancel();
           else throw fault('账户操作不存在。', 404);
         } else throw fault('接口不存在。', 404);
         send(200, { ok: true, value });

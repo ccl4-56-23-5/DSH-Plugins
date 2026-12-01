@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import { fault } from './api.js';
 import { makeRoute } from './bridge.js';
+import { LoginFlow, openLoginWindow } from './login.js';
 import { operate } from './operations.js';
 import { Session, sessionVault } from './session.js';
 
@@ -33,7 +34,9 @@ export function apply(ctx) {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh');
   const session = new Session(sessionVault(join(home, 'lanzou', 'session.dpapi')));
   const connection = join(home, 'control-bridge', 'connection.json');
-  ctx.effect(() => ctx.webServer.register(makeRoute(session, connection)));
+  const login = new LoginFlow(session, options => openLoginWindow(join(home, 'lanzou'), options));
+  ctx.effect(() => ctx.webServer.register(makeRoute(session, connection, login)));
+  ctx.effect(() => () => login.cancel());
   for (const [action, description, parameters] of definitions) {
     ctx.tools.register(defineTool({
       name: 'lanzou_' + action,

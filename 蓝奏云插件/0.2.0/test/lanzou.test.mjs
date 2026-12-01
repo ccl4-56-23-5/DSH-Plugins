@@ -7,6 +7,7 @@ import { once } from 'node:events';
 import { test } from 'node:test';
 import { LanzouClient, parseCookie } from '../lib/api.js';
 import { makeRoute, ROOT } from '../lib/bridge.js';
+import { LoginFlow } from '../lib/login.js';
 import { operate } from '../lib/operations.js';
 import { Session, sessionVault } from '../lib/session.js';
 
@@ -151,4 +152,56 @@ test('Windows 登录会话经当前用户加密并可读回', { skip: process.pl
   assert.equal(await vault.read(), sample);
   await vault.clear();
   assert.equal(await vault.read(), null);
+});
+
+test('登录窗口只启动一次，核验通过后才切换会话', async () => {
+  let launches = 0;
+  let finish;
+  let verify;
+  const flow = new LoginFlow({ connect: value => {
+    assert.equal(value, sample);
+    return new Promise(resolve => { verify = resolve; });
+  } }, ({ ready }) => {
+    launches++;
+    ready();
+    return new Promise(resolve => { finish = resolve; });
+  }, true);
+  assert.deepEqual(flow.start(), { phase: 'waiting' });
+  assert.deepEqual(flow.start(), { phase: 'waiting' });
+  assert.equal(launches, 1);
+  finish(sample);
+  await new Promise(setImmediate);
+  assert.deepEqual(flow.state(), { phase: 'verifying' });
+  assert.deepEqual(flow.cancel(), { phase: 'verifying' });
+  verify();
+  await new Promise(setImmediate);
+  assert.deepEqual(flow.state(), { phase: 'connected' });
+});
+
+test('关闭登录窗口时保留已有会话，界面无需搬运凭据', async t => {
+  const dir = await temp(t);
+  const session = new Session(sessionVault('', false), () => fixture().client);
+  const login = new LoginFlow(session, ({ ready, signal }) => new Promise((resolve, reject) => {
+    ready();
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+  }), true);
+  await session.connect(sample);
+  const server = createServer(makeRoute(session, join(dir, 'unused'), login).handler);
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const account = (action, headers = { 'x-dsh-lanzou': '1' }) =>
+    fetch('http://127.0.0.1:' + server.address().port + ROOT + '/account', {
+      method: 'POST', body: JSON.stringify({ action, cookie: sample }),
+      headers: { 'content-type': 'application/json', ...headers }
+    });
+  assert.equal((await account('login-start', {})).status, 403);
+  assert.equal((await account('connect')).status, 404);
+  const start = await (await account('login-start')).json();
+  assert.deepEqual(start.value, { phase: 'waiting' });
+  assert.equal((await account('login-cancel')).status, 200);
+  const status = await (await account('status')).json();
+  assert.deepEqual(status.value, {
+    loginSupported: true, login: { phase: 'cancelled' }, connected: true, persistent: false
+  });
 });

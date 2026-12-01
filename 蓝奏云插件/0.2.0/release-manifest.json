@@ -1,0 +1,32 @@
+{
+  "name": "dsh-lanzou",
+  "version": "0.2.0",
+  "runtimeDependencies": 0,
+  "files": {
+    "dsh-lanzou-0.2.0.tgz": {
+      "bytes": 467230,
+      "sha256": "b89739c9a726a0867f491156575111e8c8d713c0791e562139e96fcafb33bf50"
+    }
+  },
+  "packageFileSHA256": {
+    "LICENSE": "5ca2920d4f56954100c8f365461aba7b6c6154da49734f7b2703d9275ad49d11",
+    "README.md": "c6cf363a93dc756c184d5faf10cf263679b9ce8f44d9cfc9d279541b2958ce9c",
+    "cordis.patch.yml": "d3273883b02737b3f08c2dcca394f4dc4fe6320c94fab98355494890f9c5071d",
+    "lib/api.js": "a897138ee24859b133d90fca19c5e69e58a89b9268c24126d0af42e2baf27bbd",
+    "lib/assets/icon.png": "08ef07536a959229dfd38cf9d9d2837b2b9495936b5ee305390682e0de141cdd",
+    "lib/assets/logo.png": "705c460f62df025f2250bf56b3ceb98140a67fa6469e29f3c5a2b64fad1e2879",
+    "lib/bridge.js": "4ed43d06a48db985ca59047b78e082979310c4c43c41dc4816f99012e6194292",
+    "lib/cli.js": "6ff2639f9527d86baf59a6aca94db236587059379db5b69b458b0a8c4c04983a",
+    "lib/client.js": "a7a4b1520ce4c90d54c890f1381ed6dcaa97c0e0e0842d67a3938b5582a9ebc3",
+    "lib/index.js": "4dd7c5798c8cc3dc879eee2d2ee9907392acc60fca752cb787ea35ce1dc2faa9",
+    "lib/login.js": "cabb282cb78d94407dac6bbd38c832a0f303a228bc91d95b47a5df95c09fe312",
+    "lib/operations.js": "456b316a522577b47ae50e440a4c5588405ad32cbce3647dd7ab6c526728f3fd",
+    "lib/session.js": "dabe37b343293e86e2031e17b004ecc0770d3da1a1322a8dc19457704d27a81c",
+    "lib/win-login/LanzouLogin.exe": "29a175b8cb3f542cc4f426a14ee92c0704c8c218808c6a323237885a9b512358",
+    "lib/win-login/Microsoft.Web.WebView2.Core.dll": "43319abb99f77a74cc7e05c987e8e3dc9029bfd95bb2bbb9eef61c4976998313",
+    "lib/win-login/Microsoft.Web.WebView2.WinForms.dll": "ad7fa76950f997368c17e8cc83cbaa2e75f8f9b4e66ad793ced7db82cb66caec",
+    "lib/win-login/WebView2-LICENSE.txt": "0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a5162a0d6eca55",
+    "lib/win-login/WebView2Loader.dll": "37996d81f0f3a13e93549f74f722fce25d70b00e93e4a470c34b75d7231bfd1d",
+    "package.json": "720a7e2e28800d0f14754d1a846db08f759e0c27b2c934d822da0cee3dce72ce"
+  }
+}

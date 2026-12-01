@@ -84,7 +84,7 @@ export class LanzouClient {
       });
       if ([401, 403].includes(response.status) || /\/(?:acc|account)\.php\b/.test(response.headers.get('location') ?? '')) {
         await response.body?.cancel();
-        throw fault('蓝奏云登录已失效或需要网页验证。请在官网登录后重新导入。', 401);
+        throw fault('蓝奏云登录已失效或需要网页验证。请在插件设置中重新登录。', 401);
       }
       if (!response.ok) {
         await response.body?.cancel();
@@ -98,14 +98,14 @@ export class LanzouClient {
       if (error.status === 401) throw error;
       throw write ? uncertain() : fault('暂时无法读取蓝奏云，请检查网络或重新登录后验证。', 502);
     }
-    if (Number(reply.zt) === 9) throw fault('蓝奏云登录已失效，请重新导入登录会话。', 401);
+    if (Number(reply.zt) === 9) throw fault('蓝奏云登录已失效，请在插件设置中重新登录。', 401);
     return reply;
   }
 
   async verify() {
     const html = await this.#request(DISK, { query: { item: 'files', action: 'index' }, html: true });
     if (/网盘用户登录|退出中\.\.\./.test(html) && !/\bdoupload\.php\b/.test(html)) {
-      throw fault('蓝奏云登录已失效，请重新导入登录会话。', 401);
+      throw fault('蓝奏云登录已失效，请在插件设置中重新登录。', 401);
     }
     this.#uid = html.match(/\buid=(\d+)(?=[^0-9]|$)/)?.[1] ?? this.#uid;
     this.#vei = html.match(/['"]?vei['"]?\s*:\s*['"]([\w-]{1,200})['"]/)?.[1]

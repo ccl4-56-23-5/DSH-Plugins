@@ -1,7 +1,7 @@
 {
   "name": "dsh-lanzou",
-  "version": "0.1.0",
-  "releaseVersion": "0.1.0+1",
+  "version": "0.2.0",
+  "releaseVersion": "0.2.0+2",
   "description": "在 DSH 和 Codex 控制桥中按目录上传和整理蓝奏云文件。",
   "type": "module",
   "main": "lib/index.js",
