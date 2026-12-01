@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-export const RELEASE_TAG=/^(api-switcher|top-directive|token-usage|dsh-control|repo-manager|storydeck)-v\d+\.\d+\.\d+$/;
+export const RELEASE_TAG=/^(api-switcher|top-directive|token-usage|dsh-control|repo-manager|storydeck|lanzou)-v\d+\.\d+\.\d+$/;
 export function retentionPlan(releases){
   const groups=new Map();
   for(const release of releases){const match=RELEASE_TAG.exec(release.tag_name);if(!match||release.draft)continue;if(!groups.has(match[1]))groups.set(match[1],[]);groups.get(match[1]).push(release);}

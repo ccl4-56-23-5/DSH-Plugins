@@ -1,0 +1,21 @@
+{
+  "generator": "Pillow cloud and folder emblem, layered with the existing Da Fei Yu art",
+  "date": "2026-12-01",
+  "target": "Transparent blue cloud and folder with Da Fei Yu in the lower-right",
+  "reference": "StoryDeck 0.8.0 lib/assets/mascot.png",
+  "referenceSHA256": "a25e599688d99f0cf8f58180d9383686d3d015e03f5da725004d30f658c4edb6",
+  "files": {
+    "assets/logo-master.png": {
+      "bytes": 390230,
+      "sha256": "fbe5637d6bbcf677cfb9829168c76f6a8c82f6611d0810924f3420bcc57f8ccc"
+    },
+    "lib/assets/icon.png": {
+      "bytes": 43014,
+      "sha256": "08ef07536a959229dfd38cf9d9d2837b2b9495936b5ee305390682e0de141cdd"
+    },
+    "lib/assets/logo.png": {
+      "bytes": 131609,
+      "sha256": "705c460f62df025f2250bf56b3ceb98140a67fa6469e29f3c5a2b64fad1e2879"
+    }
+  }
+}
