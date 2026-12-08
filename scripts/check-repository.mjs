@@ -47,6 +47,27 @@ function entries(tgz) {
   }
   return files;
 }
+function checkRepositoryCards(current) {
+  const {path}=current.find(({pkg})=>pkg.name==='dsh-repo-manager');
+  const records=json(join(path,'assets/plugin-icons.json'));
+  const cardNames=current.map(({pkg})=>pkg.name).sort();
+  assert.deepEqual(Object.keys(records).sort(),cardNames,'Repository card records must cover every plugin');
+  const metadata=json(join(path,'lib/assets/plugin-cards.json'));
+  const client=readFileSync(join(path,'lib/client.js'),'utf8');
+  assert.deepEqual(Object.keys(metadata).sort(),cardNames,'Rebuild the repository manager card metadata');
+  for(const plugin of current){
+    const name=plugin.pkg.name;
+    const {title,description,prereleaseOnly,bytes,sha256}=records[name];
+    assert.ok(title?.trim()&&description?.trim(),`Missing repository card title or description: ${name}`);
+    const icon=readFileSync(join(plugin.path,plugin.pkg.icon));
+    assert.equal(bytes,icon.length,name);
+    assert.equal(sha256,hash(icon),`Stale repository card icon: ${name}`);
+    assert.deepEqual(readFileSync(join(path,'assets/plugin-icons',name+'.png')),icon,name);
+    assert.deepEqual(metadata[name],{title,description,prereleaseOnly:prereleaseOnly===true},name);
+    const renderedCard={...metadata[name],icon:'data:image/png;base64,'+icon.toString('base64')};
+    assert.ok(client.includes(JSON.stringify(name)+':'+JSON.stringify(renderedCard)),`Rebuild the browser card for ${name}`);
+  }
+}
 export function checkRepository() {
   const current=plugins();
   for(const plugin of current) {
@@ -84,6 +105,7 @@ export function checkRepository() {
     }
     for(const name of ['lib/assets/icon.png','lib/assets/logo.png'])assert.ok(packed.has('package/'+name));
   }
+  checkRepositoryCards(current);
   const files=walk(root).filter(name=>name!=='PUBLISH-SHA256SUMS.txt');
   const sums=files.map(name=>`${hash(readFileSync(join(root,name)))}  ${name}`).join('\n')+'\n';
   if(process.argv.includes('--write-hashes'))writeFileSync(join(root,'PUBLISH-SHA256SUMS.txt'),sums);

@@ -9,7 +9,7 @@
 | [使用统计·大肥鱼定制版](Token用量插件/1.0.0/README.md) | 1.0.0 | 查看 Token 用量、活跃热力图、模型与供应商占比 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/token-usage-v1.0.0) |
 | [DSH Control Bridge](DSH控制桥插件/1.0.1/README.md) | 1.0.1+2 | 通过宿主接口和 DOM 控件树管理 DSH | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/dsh-control-v1.0.1) |
 | [蓝奏云](蓝奏云插件/0.2.0/README.md) | 0.2.0+2测试版 | 控制桥扩展，从DSH登录蓝奏云并按目录上传和移动文件 | [测试版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/lanzou-v0.2.0) |
-| [鲸鲸插件仓库](仓库插件管理器/1.3.0/README.md) | 1.3.0 测试版 | 仅管理本仓库插件，发现、安装、更新与卸载 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/repo-manager-v1.3.0) |
+| [鲸鲸插件仓库](仓库插件管理器/1.3.1/README.md) | 1.3.1+11测试版 | 发现、安装、更新与卸载本仓库插件，离线查看卡片 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/repo-manager-v1.3.1) |
 | [故事中控台 StoryDeck](故事中控台/0.8.0/README.md) | 0.8.0 测试版 | 世界书与独立剧情状态，万象星图关系网和AI整理归档 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/storydeck-v0.8.0) |
 | [DSH Purge（离线审计安全版）](Purge插件/1.1.71/README.md) | 1.1.71+1 测试版 | 保留原版宿主维护补丁、提示词/规则管理与快照回滚，移除联网自更新、混淆层与红队渗透技能 | [测试版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/purge-v1.1.71) |
 

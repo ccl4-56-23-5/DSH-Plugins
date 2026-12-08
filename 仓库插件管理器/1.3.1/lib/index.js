@@ -48,6 +48,14 @@ export function createManager(manager,{directory,load=options=>discover(bytes,op
     if(value!==receiveTests){const temporary=preferencesFile+'.'+randomUUID()+'.tmp';writeFileSync(temporary,JSON.stringify({schema:1,receiveTests:value}));renameSync(temporary,preferencesFile);receiveTests=value;channelGeneration++;checking=null;cacheFile=join(directory,value?'catalog-test-v1.json':'catalog-v1.json');const next=readCatalogCache(cacheFile);catalog=next.catalog;if(!value&&catalog)catalog.items=catalog.items.filter(i=>!i.prerelease);cacheSource=catalog?'disk':'local';cacheWarning=next.warning;refreshError=null;}
     return state(true);
   }
+  function visibleCatalog(bundles){
+    const published=catalog?.items||[];
+    const publishedNames=new Set(published.map(item=>item.name));
+    const installedNames=new Set(bundles.filter(present).map(bundle=>bundle.name));
+    const fallback=localCatalog().filter(item=>!publishedNames.has(item.name)
+      &&(installedNames.has(item.name)||(!catalog&&(receiveTests||!item.prerelease))));
+    return [...published,...fallback];
+  }
   async function state(refreshNow=false){
     // Opening a panel must not await GitHub. This request returns local state
     // while one shared background request refreshes the durable catalog.
@@ -64,15 +72,17 @@ export function createManager(manager,{directory,load=options=>discover(bytes,op
       }
     }
     if(recovered)save();
-    const items=[...(catalog?.items||localCatalog())];
+    const items=visibleCatalog(bundles);
     return {repo:REPO,receiveTests,checkedAt:catalog?.checkedAt||null,errors:catalog?.errors||[],cacheSource,cacheWarning,refreshError,refreshing:!!checking,
       items:items.map(i=>{const b=bundles.find(b=>b.name===i.name&&present(b));let status=i.version?'available':'unchecked';if(b&&i.version){try{const c=compare(i.version,b.version);status=c>0?'update':c<0?'newer':'current';}catch{status='unknown';}}return {...i,installed:!!b,installedVersion:b?.version||null,enabled:b?.enabled??null,status,removable:removable(b),health:runtimeHealth(b,runtime.plugins,status,cacheSource==='memory'&&!checking&&!refreshError,runtime.error),protected:PROTECTED.has(i.name)};}),jobs:[...jobs.values()].slice(-10),busy};
   }
   async function execute(job,p){
     try{
       if(p.action==='install')await refresh();
-      const item=(catalog?.items||localCatalog()).find(i=>i.name===p.name);if(!item)throw new Error('插件不在仓库的已验证发布列表中');
       const bundles=await manager.listBundles(),installed=bundles.find(b=>b.name===p.name&&b.installed!==false);
+      const items=p.action==='install'?(catalog?.items||[]):visibleCatalog(bundles);
+      const item=items.find(i=>i.name===p.name);
+      if(!item)throw new Error('插件不在当前仓库列表中');
       if(p.action==='install'){
         if(p.version!==item.version||p.sha256!==item.sha256)throw new Error('发布版本已变化，请重新检查更新');
         if(installed&&compare(item.version,installed.version)<=0)throw new Error('本地已是同版或更新版本，无需安装');

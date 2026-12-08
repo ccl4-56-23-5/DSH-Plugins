@@ -10,16 +10,8 @@ window.__ModuleLoader__.load({id:'dsh-repo-manager',factory:require=>{
   const CACHE_KEY='dsh-repo-manager:display:v1';
   const SCHEMA=1;
   const CACHE_LIMIT=512*1024;
-  const pluginIcons=__PLUGIN_ICONS__;
-  const KNOWN=[
-    {name:'dsh-api-switcher',title:'Api-Switcher',description:'管理API供应商、模型与连接设置，支持多协议与快速切换。'},
-    {name:'dsh-top-directive',title:'最高指令',description:'保存全局初始提示词，让所有会话遵循同一套系统指令。'},
-    {name:'dsh-usage-statistics-panel',title:'使用统计',description:'查看Token用量、热力图与模型使用分布。'},
-    {name:'dsh-control-bridge',title:'DSH控制桥',description:'宿主API与桌面控件控制桥，向插件开放受控操作。'},
-    {name:'dsh-repo-manager',title:'鲸鲸插件仓库',description:'管理指定仓库的插件，发现新插件、安装、更新与卸载。'},
-    {name:'dsh-storydeck',title:'故事中控台',description:'从大肥鱼入口使用世界书与万象星图，世界书开关在工作区共用，剧情状态按对话独立保存。'}
-  ];
-  const META=Object.create(null);KNOWN.forEach(k=>{META[k.name]=k;});
+  const VERSION=__RELEASE_VERSION__;
+  const META=__PLUGIN_CARDS__;
   const STATUS={available:'未安装',update:'可更新',current:'已是最新',newer:'本地版本较新',unchecked:'待检查',unknown:'待核对',error:'校验失败',local:'仅本地安装'};
   const CACHE_SOURCE={disk:'磁盘缓存',memory:'内存缓存',local:'本地插件信息'};
   function isStr(v){return typeof v==='string';}
@@ -49,7 +41,9 @@ window.__ModuleLoader__.load({id:'dsh-repo-manager',factory:require=>{
     return {repo:clean(v.repo,200),receiveTests:v.receiveTests===true,items:items,checkedAt:timestamp(v.checkedAt),errors:Array.isArray(v.errors)?v.errors.map(e=>clean(e,300)).filter(Boolean).slice(0,20):[],jobs:jobs,busy:v.busy===true,refreshing:v.refreshing===true,refreshError:clean(v.refreshError,400),cacheSource:isStr(v.cacheSource)?v.cacheSource:'',cacheWarning:clean(v.cacheWarning,400)};
   }
   function presetSnapshot(){
-    return {repo:'',checkedAt:0,source:'preset',items:KNOWN.map(k=>({name:k.name,title:k.title,description:k.description,installedVersion:null,version:null,status:'unchecked',enabled:false,protected:false,releaseURL:'',notes:'',sha256:''})),errors:[],jobs:[],busy:false,refreshing:false,refreshError:'',cacheSource:'',cacheWarning:''};
+    const items=Object.entries(META).filter(([,card])=>!card.prereleaseOnly)
+      .map(([name,{title,description}])=>({name,title,description,installedVersion:null,version:null,status:'unchecked',enabled:false,protected:false,releaseURL:'',notes:'',sha256:''}));
+    return {repo:'',checkedAt:0,source:'preset',items,errors:[],jobs:[],busy:false,refreshing:false,refreshError:'',cacheSource:'',cacheWarning:''};
   }
   function readCache(){
     try{
@@ -95,7 +89,7 @@ window.__ModuleLoader__.load({id:'dsh-repo-manager',factory:require=>{
   }
   function PluginIcon(props){
     const [failed,setFailed]=useState(false);
-    const src=pluginIcons&&pluginIcons[props.name];
+    const src=META[props.name]?.icon;
     if(src&&!failed)return h('img',{className:'plugin-icon icon',src:src,alt:props.title+'图标',width:56,height:56,loading:'lazy',onError:()=>setFailed(true)});
     return h('svg',{className:'icon',viewBox:'0 0 64 64',role:'img','aria-label':props.title+'默认图标'},h('rect',{x:6,y:6,width:52,height:52,rx:14,fill:'rgba(14,134,163,.16)'}),h('path',{d:'M18 24L32 16L46 24V40L32 48L18 40ZM18 24L32 32L46 24M32 32V48',fill:'none',stroke:'currentColor',strokeWidth:2,strokeLinejoin:'round',strokeLinecap:'round'}));
   }
@@ -275,7 +269,7 @@ window.__ModuleLoader__.load({id:'dsh-repo-manager',factory:require=>{
         })),
       shown.length===0&&h('p',{className:'muted'},items.length?'没有匹配当前搜索／筛选的插件。':'仓库暂未提供可验证的安装发布。'),
       h('footer',null,
-        h('span',null,'仓库管理器 1.3.0'),
+        h('span',null,'仓库管理器'+VERSION),
         h('span',null,'仅管理此仓库的DSH插件'),
         h('span',null,'下载后校验 SHA-256')));
   }

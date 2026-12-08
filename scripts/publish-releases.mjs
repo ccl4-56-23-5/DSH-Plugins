@@ -44,8 +44,10 @@ export default async function publish({github,context,core}) {
     const assets=names.map(name=>({name,data:readFileSync(join(plugin.releaseDirectory,name))}));
     assets.push({name:sourceName,data:readFileSync(sourcePath)});
     assets.push({name:'SHA256SUMS.txt',data:Buffer.from(assets.map(item=>`${hash(item.data)}  ${item.name}`).join('\n')+'\n')});
-    const body=isRepo ? '鲸鲸插件仓库 '+plugin.version+' 测试版：新增接收测试版更新开关，默认关闭；稳定版和测试版目录独立缓存，保留已有安装与用户配置。' : isControl ? 'DSH Control Bridge '+(plugin.pkg.releaseVersion||plugin.version)+' 测试版。适配 DeepSeek Harness Desktop 0.2.3-alpha.2 的宿主鉴权，恢复 Codex 结构化控制连接。安装 TGZ 或 Windows ZIP 后重新启动 DSH。' : isUsage ? '基于HaoyueQin/dsh-usage-statistics-panel0.3.2的MIT定制版。替换现有使用统计并保留历史数据与设置；保留左上角入口和方块热力图，移除缓存命中率折线、百分比轴与图例，新增透明大肥鱼Logo。详见源码README和VALIDATION；Windows ZIP内含安装器、TGZ、manifest与校验文件。' : isApi ? '补齐OpenAI官方模型的上下文容量、输入与输出上限、图片输入和思考档位。GPT-6.2 Astra和Sol支持1,050,000tokens上下文及五档思考。同步时读取并缓存OpenAI公开规格。提供DSH安装TGZ、Windows ZIP、源码和SHA-256。' : '新增最高指令透明logo和插件图标，右下角使用与Api-Switcher一致的大肥鱼角色。提示词保存与会话桥沿用1.1.1；通过宿主、图片路由和打包检查。下载TGZ与Install-DSH.ps1放在同一目录，退出DSH后运行安装器。真实模型的历史验收范围见源码docs/VALIDATION.md。';
-    const releaseBody=isPurge
+    const body=isControl ? 'DSH Control Bridge '+(plugin.pkg.releaseVersion||plugin.version)+' 测试版。适配 DeepSeek Harness Desktop 0.2.3-alpha.2 的宿主鉴权，恢复 Codex 结构化控制连接。安装 TGZ 或 Windows ZIP 后重新启动 DSH。' : isUsage ? '基于HaoyueQin/dsh-usage-statistics-panel0.3.2的MIT定制版。替换现有使用统计并保留历史数据与设置；保留左上角入口和方块热力图，移除缓存命中率折线、百分比轴与图例，新增透明大肥鱼Logo。详见源码README和VALIDATION；Windows ZIP内含安装器、TGZ、manifest与校验文件。' : isApi ? '补齐OpenAI官方模型的上下文容量、输入与输出上限、图片输入和思考档位。GPT-6.2 Astra和Sol支持1,050,000tokens上下文及五档思考。同步时读取并缓存OpenAI公开规格。提供DSH安装TGZ、Windows ZIP、源码和SHA-256。' : '新增最高指令透明logo和插件图标，右下角使用与Api-Switcher一致的大肥鱼角色。提示词保存与会话桥沿用1.1.1；通过宿主、图片路由和打包检查。下载TGZ与Install-DSH.ps1放在同一目录，退出DSH后运行安装器。真实模型的历史验收范围见源码docs/VALIDATION.md。';
+    const releaseBody=isRepo
+      ? '鲸鲸插件仓库 '+(plugin.pkg.releaseVersion||plugin.version)+' 测试版。补齐蓝奏云和DSH Purge的原版图标、名称与功能说明。已安装的仓库插件在离线或切换更新频道后仍可查看，卡片图标随包提供。'
+      : isPurge
       ? 'DSH Purge '+(plugin.pkg.releaseVersion||plugin.version)+' 离线审计安全版（测试版）。基于 mmparko/dsh-purge v1.1.71 保留原版宿主维护补丁、提示词/规则管理与快照回滚功能，彻底移除联网自动更新、远端代码下载器、AES-GCM 混淆层与红队渗透技能，全量明文可审计，并配备透明大肥鱼 Logo。'
       : isLanzou
       ? 'DSH 蓝奏云 '+plugin.pkg.releaseVersion+' 测试版。Windows x64 支持从 DSH 打开蓝奏云官网登录，登录成功后自动连接；可用 DSH 对话工具或 Codex 控制桥列目录、建目录、上传和移动文件。'

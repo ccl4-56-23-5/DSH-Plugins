@@ -2,12 +2,7 @@ import {readFileSync,writeFileSync,renameSync,unlinkSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {REPO,assetURL} from './catalog.js';
 
-export const KNOWN_PLUGINS = [
-  ['dsh-api-switcher','Api-Switcher'], ['dsh-control-bridge','DSH控制桥'],
-  ['dsh-repo-manager','鲸鲸插件仓库'], ['dsh-top-directive','最高指令'],
-  ['dsh-usage-statistics-panel','使用统计'],
-  ['dsh-storydeck','故事中控台'],
-];
+const pluginCards=JSON.parse(readFileSync(new URL('./assets/plugin-cards.json',import.meta.url),'utf8'));
 const MAX_BYTES=4*1024*1024;
 export function normalizeCatalog(value) {
   if(!value||!Array.isArray(value.items)||value.items.length>200)throw new Error('仓库缓存格式无效');
@@ -35,4 +30,9 @@ export function writeCatalogCache(path,catalog){
   const temp=path+'.'+randomUUID()+'.tmp';
   try{writeFileSync(temp,data,{encoding:'utf8',mode:0o600});renameSync(temp,path);}finally{try{unlinkSync(temp);}catch{}}
 }
-export function localCatalog(){return KNOWN_PLUGINS.map(([name,title])=>({name,title,version:null,notes:'',releaseURL:`https://github.com/${REPO}/releases`,url:null,sha256:null,bytes:null}));}
+export function localCatalog(){
+  return Object.entries(pluginCards).map(([name,{title,description,prereleaseOnly}])=>({
+    name,title,description,prerelease:prereleaseOnly,version:null,notes:'',
+    releaseURL:`https://github.com/${REPO}/releases`,url:null,sha256:null,bytes:null
+  }));
+}

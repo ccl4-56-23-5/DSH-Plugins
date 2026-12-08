@@ -26,6 +26,40 @@ test('disk cache survives host restart without network; installed status stays l
   let calls=0;const next=createManager({listBundles:async()=>[{name:item.name,version:'1.1.0',enabled:false}]},{directory,load:async()=>{calls++;throw new Error('offline');}});
   const state=await next.state();assert.equal(calls,0);assert.equal(state.cacheSource,'disk');assert.equal(state.items[0].enabled,false);assert.equal(state.items[0].status,'current');
 });
+test('installed test-channel cards retain metadata across cold entry and a cached stable catalog',async()=>{
+  const directory=dir();
+  const installed={name:'dsh-lanzou',version:'0.2.0',enabled:true,removable:true};
+  const fixtures={
+    listBundles:async()=>[installed,{name:'dsh-purge',installed:false},{name:'dsh-at-file',installed:true}],
+    setBundleEnabled:async (name,value)=>{assert.equal(name,installed.name);installed.enabled=value;}
+  };
+  const load=async()=>{throw new Error('offline fixture');};
+  for(const cached of [false,true]){
+    if(cached)writeCatalogCache(join(directory,'catalog-v1.json'),catalog());
+    const manager=createManager(fixtures,{directory,load});
+    const state=await manager.state();
+    const card=state.items.find(i=>i.name===installed.name);
+    assert.equal(card.title,'蓝奏云');
+    assert.match(card.description,/上传/);
+    assert.equal(card.installedVersion,'0.2.0');
+    assert.equal(card.status,'unchecked');
+    assert.equal(card.removable,true);
+    assert.ok(!state.items.some(i=>['dsh-purge','dsh-at-file'].includes(i.name)));
+    if(cached){
+      const job=manager.start({id:'disable-known-preview-0001',action:'enable',name:card.name,enabled:false});
+      await tick();
+      assert.equal(job.status,'done');
+      assert.equal((await manager.state()).items.find(i=>i.name===card.name).enabled,false);
+      const tests=await manager.setReceiveTests(true);
+      const purge=tests.items.find(i=>i.name==='dsh-purge');
+      assert.equal(purge.title,'DSH Purge');
+      assert.match(purge.description,/快照回滚/);
+      assert.equal(purge.status,'unchecked');
+      assert.equal(purge.version,null);
+      await assert.rejects(manager.refresh(),/offline fixture/);
+    }
+  }
+});
 test('network error preserves last-good cards and cache bytes',async()=>{
   const directory=dir(),path=join(directory,'catalog-v1.json');writeCatalogCache(path,catalog());const original=readFileSync(path,'utf8');
   const m=createManager(host,{directory,load:async()=>{throw new Error('offline fixture');}});
