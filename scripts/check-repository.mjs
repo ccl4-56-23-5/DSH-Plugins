@@ -11,7 +11,6 @@ export function plugins() {
     ['Api-Switcher插件', 'api-switcher'],
     ['最高指令插件', 'top-directive'],
     ['Token用量插件', 'token-usage'],
-    ['DSH控制桥插件', 'dsh-control'],
     ['仓库插件管理器', 'repo-manager'],
     ['故事中控台', 'storydeck'],
     ['蓝奏云插件', 'lanzou'],

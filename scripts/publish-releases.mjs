@@ -36,11 +36,11 @@ export default async function publish({github,context,core}) {
       }
     }
     if(published&&!published.draft&&!published.prerelease)throw Error('Stable assets are immutable. Use a new test version or explicitly promote a test release: '+plugin.tag);
-    const isApi=plugin.pkg.name==='dsh-api-switcher', isUsage=plugin.pkg.name==='dsh-usage-statistics-panel', isControl=plugin.pkg.name==='dsh-control-bridge', isRepo=plugin.pkg.name==='dsh-repo-manager', isStory=plugin.pkg.name==='dsh-storydeck', isLanzou=plugin.pkg.name==='dsh-lanzou', isPurge=plugin.pkg.name==='dsh-purge';
-    const sourceName=`DSH-Plugins-${isApi?'Api-Switcher':isUsage?'Token-Usage':isControl?'DSH-Control':isRepo?'Repo-Manager':isStory?'StoryDeck':isLanzou?'Lanzou':isPurge?'Purge':'Top-Directive'}-${plugin.version}-Source.zip`;
+    const isApi=plugin.pkg.name==='dsh-api-switcher', isUsage=plugin.pkg.name==='dsh-usage-statistics-panel', isRepo=plugin.pkg.name==='dsh-repo-manager', isStory=plugin.pkg.name==='dsh-storydeck', isLanzou=plugin.pkg.name==='dsh-lanzou', isPurge=plugin.pkg.name==='dsh-purge';
+    const sourceName=`DSH-Plugins-${isApi?'Api-Switcher':isUsage?'Token-Usage':isRepo?'Repo-Manager':isStory?'StoryDeck':isLanzou?'Lanzou':isPurge?'Purge':'Top-Directive'}-${plugin.version}-Source.zip`;
     const sourcePath=join(destination,sourceName);
     execFileSync('git',['archive','--format=zip',`--prefix=${plugin.pkg.name}-${plugin.version}/`,`--output=${sourcePath}`,`${context.sha}:${plugin.directory}/${plugin.version}`],{cwd:root});
-    const names=isApi||isUsage||isControl||isRepo||isStory?[`${plugin.pkg.name}-${plugin.version}-Windows.zip`,`${plugin.pkg.name}-${plugin.version}.tgz`,'release-manifest.json']:[`${plugin.pkg.name}-${plugin.version}.tgz`,'Install-DSH.ps1','release-manifest.json'];
+    const names=isApi||isUsage||isRepo||isStory?[`${plugin.pkg.name}-${plugin.version}-Windows.zip`,`${plugin.pkg.name}-${plugin.version}.tgz`,'release-manifest.json']:[`${plugin.pkg.name}-${plugin.version}.tgz`,'Install-DSH.ps1','release-manifest.json'];
     const assets=names.map(name=>({name,data:readFileSync(join(plugin.releaseDirectory,name))}));
     assets.push({name:sourceName,data:readFileSync(sourcePath)});
     assets.push({name:'SHA256SUMS.txt',data:Buffer.from(assets.map(item=>`${hash(item.data)}  ${item.name}`).join('\n')+'\n')});

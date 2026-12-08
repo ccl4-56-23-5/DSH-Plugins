@@ -16,7 +16,7 @@
 
 ## 通过 Codex 控制桥用
 
-安装并运行 [DSH Control Bridge](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/dsh-control-v1.0.1) 后，从蓝奏云插件源码或解包目录运行命令。CLI 读取本机已有的控制桥会话，蓝奏云 Cookie 由 DSH 后端管理。
+安装并运行 [Aether（以太）](https://github.com/ccl4-56-23-5/Lagrange) 后，从蓝奏云插件源码或解包目录运行命令。CLI 读取本机已有的控制桥会话，蓝奏云 Cookie 由 DSH 后端管理。
 
 ~~~powershell
 node lib/cli.js status

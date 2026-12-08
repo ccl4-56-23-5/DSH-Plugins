@@ -10,7 +10,7 @@ for(const plugin of plugins()) {
     ['scripts/run-tests.mjs'],['scripts/check-project.mjs'],
     ['scripts/unpack-release.mjs',join(plugin.releaseDirectory,`${plugin.pkg.name}-${plugin.version}.tgz`),work],
     ['Verify-Package.mjs',join(plugin.releaseDirectory,`${plugin.pkg.name}-${plugin.version}.tgz`),join(work,'package')]
-  ] : plugin.pkg.name==='dsh-usage-statistics-panel' ? [['scripts/verify-release.mjs']] : plugin.pkg.name==='dsh-repo-manager' ? [['--test','test/manager.test.mjs','test/cache.test.mjs','test/health.test.mjs','test/operations.test.mjs','test/channels.test.mjs']] : plugin.pkg.name==='dsh-control-bridge' ? [['--test','test/control.test.mjs']] : plugin.pkg.name==='dsh-storydeck' ? [['--test','test/worldbook.test.mjs','test/rikka.test.mjs'],['--check','lib/client.js'],['--check','lib/worldbook.js'],['--check','lib/rikka.js']] : [['--test','test/host.test.mjs']];
+  ] : plugin.pkg.name==='dsh-usage-statistics-panel' ? [['scripts/verify-release.mjs']] : plugin.pkg.name==='dsh-repo-manager' ? [['--test','test/manager.test.mjs','test/cache.test.mjs','test/health.test.mjs','test/operations.test.mjs','test/channels.test.mjs']] : plugin.pkg.name==='dsh-storydeck' ? [['--test','test/worldbook.test.mjs','test/rikka.test.mjs'],['--check','lib/client.js'],['--check','lib/worldbook.js'],['--check','lib/rikka.js']] : [['--test','test/host.test.mjs']];
   if(plugin.pkg.name==='dsh-storydeck'){commands[0].push('test/workspace.test.mjs','test/star-map.test.mjs');commands.push(['--check','lib/star-map.js']);}
   if(plugin.pkg.name==='dsh-lanzou') {
     commands[0]=['--test','test/lanzou.test.mjs'];

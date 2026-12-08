@@ -1,6 +1,0 @@
-66b134b33a6bd1fd3b3b5a5c64bb522595727a39211eec7102cbccb4a88d23a4  dsh-control-bridge-1.0.1.tgz
-a1accd91f12c47d1cfcba5399d2943eb4183296dbd02b4c765a303887fe2a0e0  Install-DSH.ps1
-84acc2b3e956bd11bccd7e6fde3bc70ef8adbe167a5bf6e7cc185b3be7a9d271  release-manifest.json
-c07b63e105da12ddbc49a6b7131da00a06610f9060f12134c9818eae55317830  README.md
-8698bc4443b885e61de72690623d97abb0f1596ddd8bd58283ef299ebeddb71f  VALIDATION.md
-b97c585d3f93b6ffe571bcf7155f8037170239dbf1c718fead543b8250cf713e  dsh-control-bridge-1.0.1-Windows.zip

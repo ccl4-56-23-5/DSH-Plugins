@@ -1,0 +1,37 @@
+{
+  "dsh-api-switcher": {
+    "title": "Api-Switcher",
+    "description": "管理API供应商、模型与连接设置，支持多协议与快速切换。",
+    "prereleaseOnly": false
+  },
+  "dsh-lanzou": {
+    "title": "蓝奏云",
+    "description": "从DSH登录蓝奏云，按目录查询、上传和移动文件。",
+    "prereleaseOnly": true
+  },
+  "dsh-purge": {
+    "title": "DSH Purge",
+    "description": "在本地管理DSH维护补丁、提示词和规则，支持状态自检与快照回滚。",
+    "prereleaseOnly": true
+  },
+  "dsh-repo-manager": {
+    "title": "鲸鲸插件仓库",
+    "description": "管理指定仓库的插件，发现新插件、安装、更新与卸载。",
+    "prereleaseOnly": false
+  },
+  "dsh-storydeck": {
+    "title": "故事中控台",
+    "description": "从大肥鱼入口使用世界书与万象星图，世界书开关在工作区共用，剧情状态按对话独立保存。",
+    "prereleaseOnly": false
+  },
+  "dsh-top-directive": {
+    "title": "最高指令",
+    "description": "保存全局初始提示词，让所有会话遵循同一套系统指令。",
+    "prereleaseOnly": false
+  },
+  "dsh-usage-statistics-panel": {
+    "title": "使用统计",
+    "description": "查看Token用量、活跃热力图与模型使用分布。",
+    "prereleaseOnly": false
+  }
+}

@@ -2,6 +2,8 @@
 
 在 DSH 内浏览、安装和更新本仓库的插件，查看运行状态与操作记录。入口位于左上角“使用统计”下方。
 
-当前测试版**1.3.1+11**。
+当前测试版**1.3.2+12**。
 
-[使用说明](1.3.1/README.md) · [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/repo-manager-v1.3.1)
+[使用说明](1.3.2/README.md) · [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/repo-manager-v1.3.2)
+
+1.3.2+12 从网络发现、缓存和离线预置卡片撤下原DSH控制桥。42项自动测试通过，已回读本机覆盖安装版本。
