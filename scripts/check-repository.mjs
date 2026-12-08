@@ -14,7 +14,8 @@ export function plugins() {
     ['DSH控制桥插件', 'dsh-control'],
     ['仓库插件管理器', 'repo-manager'],
     ['故事中控台', 'storydeck'],
-    ['蓝奏云插件', 'lanzou']
+    ['蓝奏云插件', 'lanzou'],
+    ['Purge插件', 'purge']
   ];
   return projects.map(([directory, release])=> {
     const versions=readdirSync(join(root,directory)).filter(name=>/^\d+\.\d+\.\d+$/.test(name));
@@ -94,7 +95,8 @@ export function checkRepository() {
     const text=readFileSync(join(root,name),'utf8');
     assert.ok(!/\b(?:sk|sk-ant)-[A-Za-z0-9_-]{20,}\b/.test(text),`Possible secret in ${name}`);
     if(!name.endsWith('.md'))continue;
-    for(const match of text.matchAll(/\]\(([^)]+)\)|\bsrc="([^"]+)"/g)) {
+    const stripped=text.replace(/```[\s\S]*?```/g,'').replace(/`[^`\r\n]+`/g,'');
+    for(const match of stripped.matchAll(/\]\(([^)]+)\)|\bsrc="([^"]+)"/g)) {
       const href=(match[1]||match[2]).split('#')[0];
       if(!href||/^[a-z][a-z0-9+.-]*:/i.test(href))continue;
       assert.ok(statSync(resolve(root,dirname(name),decodeURIComponent(href))).isFile(),`Broken link: ${name} -> ${href}`); links++;

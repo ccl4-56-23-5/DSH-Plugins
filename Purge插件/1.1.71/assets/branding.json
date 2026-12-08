@@ -1,0 +1,21 @@
+{
+  "generator": "Pillow security shield and purge spark emblem, layered with the existing Da Fei Yu art",
+  "date": "2026-12-08",
+  "target": "Transparent indigo-cobalt security shield and purge spark with Da Fei Yu in the lower-right",
+  "reference": "StoryDeck 0.8.0 lib/assets/mascot.png",
+  "referenceSHA256": "a25e599688d99f0cf8f58180d9383686d3d015e03f5da725004d30f658c4edb6",
+  "files": {
+    "assets/logo-master.png": {
+      "bytes": 395991,
+      "sha256": "106b8bcfbb5f9d47cd4cfd03f72691f13f9fa574653972e70706749d5bcbdf46"
+    },
+    "lib/assets/icon.png": {
+      "bytes": 51543,
+      "sha256": "7c5856e91752e8e825cc5b2fbd0903cec3f73cd70a6d3bdc793ae74d15a0abea"
+    },
+    "lib/assets/logo.png": {
+      "bytes": 146634,
+      "sha256": "8083169249dbf7b66c6ef87c3e2137f9d4d2084afacf5a0a665bceee7a443d00"
+    }
+  }
+}

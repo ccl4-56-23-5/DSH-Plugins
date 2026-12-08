@@ -16,6 +16,10 @@ for(const plugin of plugins()) {
     commands[0]=['--test','test/lanzou.test.mjs'];
     for(const file of ['lib/index.js','lib/client.js','lib/cli.js']) commands.push(['--check',file]);
   }
+  if(plugin.pkg.name==='dsh-purge') {
+    commands[0]=['--test','test/purge-security.test.mjs'];
+    for(const file of ['lib/index.js','lib/core.js','lib/update.js','lib/table-read.js']) commands.push(['--check',file]);
+  }
   for(const args of commands) {
     const result=spawnSync(process.execPath,args,{cwd:plugin.path,stdio:'inherit'});
     if(result.status!==0)process.exit(result.status||1);

@@ -1,0 +1,9 @@
+# 本地临时目录与日志（保留已打包的发布 .tgz 供仓库跟踪）
+node_modules/
+.work/
+npm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+*.asar
+*.asar.bak
