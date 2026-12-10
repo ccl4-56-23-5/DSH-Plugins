@@ -1,2 +1,0 @@
-f96b46a49b63d88f97bc0a023ae07263bb30efaa7cd9493e78db580528b0c3aa  dsh-repo-manager-1.3.2.tgz
-a67cb8d01868e79eb4927750e84c2d099e33945d47cbfdb71052dfb53bbf54db  dsh-repo-manager-1.3.2-Windows.zip

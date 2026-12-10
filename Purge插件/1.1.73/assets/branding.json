@@ -1,0 +1,21 @@
+{
+  "generator": "Redesigned cel-shaded glossy purification shield emblem with lower-right peeking Da Fei Yu, matted to transparent RGBA and exported with Lanczos resize",
+  "date": "2026-12-10",
+  "target": "Glossy cyan-cobalt security purification shield with glowing lightning spark and prominent lower-right Da Fei Yu mascot on transparent background",
+  "reference": "dafeiyu-character-reference.png + Api-Switcher 2.3.4 lib/assets/logo.png + Top-Directive 1.1.2 lib/assets/logo.png",
+  "referenceSHA256": "86152882fbeb706905fedb79d4b5ac6edddacb36f6a0ca6e3aca61715c5022cd",
+  "files": {
+    "assets/logo-master.png": {
+      "bytes": 1010599,
+      "sha256": "3d0f83c72b87987b3d9aeeefff8be5e44372d406a21c1513a726fbb27c22191d"
+    },
+    "lib/assets/icon.png": {
+      "bytes": 89563,
+      "sha256": "7925247ca4760eed64b4e103e4df9aed72b2e1b198fff77deb989352501030df"
+    },
+    "lib/assets/logo.png": {
+      "bytes": 298189,
+      "sha256": "cf03f7af9eb102d3b0794c2be79de547072fe8407a487f783ee443504a7324b3"
+    }
+  }
+}

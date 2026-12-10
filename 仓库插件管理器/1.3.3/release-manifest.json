@@ -1,0 +1,27 @@
+{
+  "name": "dsh-repo-manager",
+  "version": "1.3.3",
+  "runtimeDependencies": 0,
+  "files": {
+    "dsh-repo-manager-1.3.3.tgz": {
+      "bytes": 1072456,
+      "sha256": "36a9eacca18a5acdba378badeecc9709792a8a1c75c9e6fb8f114df4837ccaba"
+    }
+  },
+  "packageFileSHA256": {
+    "LICENSE": "5ca2920d4f56954100c8f365461aba7b6c6154da49734f7b2703d9275ad49d11",
+    "README.md": "3ee27e3e9794bd8e0a06701465ad3ecfd65d960d1bfb3161647d1b825b868239",
+    "VALIDATION.md": "bfac9a84cb9e3267b09ac22acf980a4f48f3fea542d06a6dd55374b3ad922edd",
+    "cordis.patch.yml": "e45874dadae876a6332ff87ab0d75809853ba9eccd197c876103e95be5854312",
+    "lib/assets/icon.png": "190bc310f410dfb42606ca97cc5aed0a7dc678c3e94e2d0202536b4efccf22dc",
+    "lib/assets/logo.png": "18cf1ea6e3a6c849d6fcd30990794addb57a46949f98a7fe26d9f965d0410839",
+    "lib/assets/plugin-cards.json": "52857100bba4908029cdb30ef34c4bd81cf4f297538f883effd57017f58a412f",
+    "lib/cache.js": "156aaae247aef08c53cfabe433b82a95246d853a1fbf969708e5171049a71a7d",
+    "lib/catalog.js": "2dd2cdbf17cc65a7cda3b0b576ee2061eecaf829b96d0121679a115e7b2dcbfc",
+    "lib/client.js": "2bbd52925088274e57d51f601cde6140998064bdacbf1f291dd91dca76d64805",
+    "lib/health.js": "6a033494fcc875a07c320dcfd947a0cb77402666b5407af57f5b754bfadd4d9a",
+    "lib/index.js": "15d04b885bf50ac6b2cb77a50b48860f6b09b501ba260c17e7db662aa36af95b",
+    "lib/operations.js": "34d668bf6e8e369a74b403e2f278009a7fa7fe77f95ab659e0c7f7b224d0749d",
+    "package.json": "a984162aa79a4d834b1d305f6cfa473c392200fb1ebb414de91220ae0d140b79"
+  }
+}

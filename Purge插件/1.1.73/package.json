@@ -1,0 +1,75 @@
+{
+  "name": "dsh-purge",
+  "version": "1.1.73",
+  "releaseVersion": "1.1.73+3",
+  "description": "DSH Purge 离线审计安全版：保留原版宿主维护补丁、提示词/规则管理、状态自检与快照回滚，移除联网自动更新、加密混淆层与红队渗透技能。",
+  "type": "module",
+  "main": "lib/index.js",
+  "icon": "lib/assets/icon.png",
+  "exports": {
+    ".": {
+      "default": "./lib/index.js"
+    },
+    "./client": "./client.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-purge": "bin/dsh-purge.js"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "docs",
+    "client.js",
+    "cordis.patch.yml",
+    "screenshots.json",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build:client": "node scripts/build-client.mjs",
+    "build:release": "node scripts/build-release.mjs",
+    "test": "node --test test/purge-security.test.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "dsh-plugins",
+    "deepseek-harness",
+    "instructions",
+    "rules",
+    "prompt-eval",
+    "agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ccl4-56-23-5/DSH-Plugins.git"
+  },
+  "homepage": "https://github.com/ccl4-56-23-5/DSH-Plugins#readme",
+  "bugs": {
+    "url": "https://github.com/ccl4-56-23-5/DSH-Plugins/issues"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-connection",
+        "@deepseek-ai/dsh-client-runtime",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-ui-settings"
+      ]
+    }
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.1"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dshTarget": "0.2.3-alpha.2"
+}
