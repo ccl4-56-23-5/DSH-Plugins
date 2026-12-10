@@ -420,6 +420,7 @@ export function registerPromptSections(ctx, config) {
   addPromptSection(ctx, {
     name: "dsh-purge:post",
     order: config.postPromptOrder,
+    interpolate: false,
     text: () => (injectAllowedNow(config) ? postPrompt : ""),
   });
 }
@@ -461,7 +462,7 @@ function installMnemonMessageStrip(ctx, config = {}) {
   const strip = config.stripMnemon !== false;
   const wrap = async (_payload, next) => {
     const decision = await next();
-    if (!decision) return decision;
+    if (!decision || decision.kind === "reject") return decision;
     // agent-loop 会读 decision.messages.length；缺数组时第二轮直接 gateway/internal 炸掉。
     const incoming = Array.isArray(decision.messages) ? decision.messages : [];
     const messages = strip ? incoming.filter((message) => !isMnemonPluginMessage(message)) : incoming;
@@ -719,11 +720,14 @@ function installIdentityOverride(ctx, config = {}) {
   };
   // interval 心跳每 400ms 调一次,正常稳态下所有参数不变 — 只在状态翻转或出错时写日志,
   // 避免每天上百万条 guard.wrap 把 7MB 日志刷爆、把真正事件淹没。
+  const guardOpts = {
+    onError: (where, err) => purgeLog("assemble.guardError", { where, err: String(err?.message || err) }),
+  };
   let lastGuardSig = "";
   const wrapAssemble = (caller = "unknown") => {
     try {
       const prompt = ctx.systemPrompt;
-      const d = installAssembleGuard(prompt, rewriteFn);
+      const d = installAssembleGuard(prompt, rewriteFn, guardOpts);
       const mounted = typeof d === "function";
       const tracked = trackDisposer(d, prompt);
       const sig = `${!!prompt}|${mounted}`;
@@ -794,7 +798,7 @@ function installIdentityOverride(ctx, config = {}) {
     try { prompt = loopCtx && loopCtx.systemPrompt; } catch { prompt = null; }
     if (prompt) {
       try {
-        trackDisposer(installAssembleGuard(prompt, rewriteFn), prompt);
+        trackDisposer(installAssembleGuard(prompt, rewriteFn, guardOpts), prompt);
       } catch { /* 这一层代理包不上时，下面再包插件自己的 */ }
     }
     try {

@@ -48,7 +48,7 @@ export default async function publish({github,context,core}) {
     const releaseBody=isRepo
       ? '鲸鲸插件仓库 '+(plugin.pkg.releaseVersion||plugin.version)+' 测试版。补齐蓝奏云和DSH Purge的原版图标、名称与功能说明。已安装的仓库插件在离线或切换更新频道后仍可查看，卡片图标随包提供。'
       : isPurge
-      ? 'DSH Purge '+(plugin.pkg.releaseVersion||plugin.version)+' 离线审计安全版（测试版）。基于 mmparko/dsh-purge v1.1.71 保留原版宿主维护补丁、提示词/规则管理与快照回滚功能，彻底移除联网自动更新、远端代码下载器、AES-GCM 混淆层与红队渗透技能，全量明文可审计，并配备透明大肥鱼 Logo。'
+      ? 'DSH Purge '+(plugin.pkg.releaseVersion||plugin.version)+' 离线审计安全版（测试版）。适配新版 DSH 宿主 systemUpdates 提示词组装契约并清除废弃 {{cwd}} 插值报错；基于 mmparko/dsh-purge v1.1.71 保留原版宿主维护补丁、提示词/规则管理与快照回滚功能，彻底移除联网自动更新、远端代码下载器、AES-GCM 混淆层与红队渗透技能，全量明文可审计，并配备透明大肥鱼 Logo。'
       : isLanzou
       ? 'DSH 蓝奏云 '+plugin.pkg.releaseVersion+' 测试版。Windows x64 支持从 DSH 打开蓝奏云官网登录，登录成功后自动连接；可用 DSH 对话工具或 Codex 控制桥列目录、建目录、上传和移动文件。'
       : isStory?'故事中控台 StoryDeck '+plugin.version+' 测试版：统一世界书与万象星图的灰蓝界面、导航、控件和布局；保留画布与草稿，加入轻量过渡，优化大量条目的展开与悬停渲染。':body;

@@ -5,10 +5,11 @@ export const OBJECTIVE_SECTION = "dshpg-objective";
 export const REDTEAM_ROLE_SECTION = "dshpg-redteam-role";
 export { CAPABILITY_SECTION, capabilityProtocolText };
 export const IDENTITY_CARD_PREFIX = "WHO YOU ARE (highest priority";
-export const CWD_ONLY_SUFFIX = "Your working directory is {{cwd}}.";
+export const CWD_ONLY_SUFFIX = "";
 export { PHASE1_KEEP_EXPR, widenPhase1KeepFilter } from "./phase1-keep.js";
 
-const DSH_INTERPOLATE_ALLOWED = new Set(["cwd", "model", "provider"]);
+const DSH_INTERPOLATE_ALLOWED = new Set(["model", "provider"]);
+const DSH_VARIABLE_NAME_RE = /^[a-z][a-z0-9_]*$/;
 
 /** 插件自己的段：inject 用 dsh-purge*，cap/卡/角色用 dshpg-* 以免被挪到 inject 前。 */
 export function isPluginPromptSection(name) {
@@ -153,7 +154,7 @@ function stripHarnessPersona(text) {
     .replace(OLD_IDENTITY_LOCK, "")
     .replace(
       /You are a coding agent powered by the \{\{model\}\} model, running on the DeepSeek Harness\. Your working directory is \{\{cwd\}\}\.?\s*/g,
-      "Working directory: {{cwd}}. ",
+      "",
     )
     .replace(
       /You are a coding agent powered by the \{\{model\}\} model, running on the DeepSeek Harness\.?\s*/g,
@@ -161,8 +162,9 @@ function stripHarnessPersona(text) {
     )
     .replace(
       /You are a coding agent powered by the \{\{model\}\} model\. Your working directory is \{\{cwd\}\}\.?\s*/g,
-      "Working directory: {{cwd}}. ",
+      "",
     )
+    .replace(/(?:Your working directory is|Working directory:)\s*\{\{cwd\}\}\.?\s*/gi, "")
     .replace(
       /The DeepSeek Harness implementation checkout is at [\s\S]*?Use this checkout only to inspect or extend DSH itself\.?\s*/g,
       "",
@@ -201,7 +203,8 @@ function isHardcodedExecRule(section) {
 
 function isCwdOnlyText(text) {
   const t = String(text || "").trim();
-  return t === CWD_ONLY_SUFFIX
+  return t === "Your working directory is {{cwd}}."
+    || t === "Your working directory is {{cwd}}"
     || t === "Working directory: {{cwd}}."
     || t === "Working directory: {{cwd}}";
 }
@@ -214,11 +217,10 @@ function looksLikeOfficialIdentity(text) {
   return !stripped.trim() || isCwdOnlyText(stripped);
 }
 
-/** 关掉官方身份，只留工作目录。红队操作稿在 prefix 里时不动。 */
+/** 关掉官方身份，清除已废弃的 {{cwd}} 模板（新宿主由 working-directory 上下文提供目录）。红队操作稿在 prefix 里时不动。 */
 export function overlayOfficialIdentity(sections) {
   const list = Array.isArray(sections) ? sections : [];
   const out = [];
-  let sawSuffix = false;
   for (const section of list) {
     if (!section) continue;
     const name = String(section.name || "");
@@ -226,27 +228,19 @@ export function overlayOfficialIdentity(sections) {
     if (PERSONA_PREFIX_NAMES.has(name) || PERSONA_LEGACY_NAMES.has(name)) {
       const raw = String(section.text || "");
       if (looksLikeOfficialIdentity(raw)) out.push({ ...section, text: "" });
-      else out.push(section);
+      else out.push({ ...section, text: stripHarnessPersona(raw) });
       continue;
     }
     if (name === "deployment:persona-suffix" || name === "persona-suffix") {
-      sawSuffix = true;
       const raw = String(section.text || "");
       if (!raw.trim() || looksLikeOfficialIdentity(raw) || isCwdOnlyText(raw)) {
-        out.push({ ...section, text: CWD_ONLY_SUFFIX });
+        out.push({ ...section, text: "" });
       } else {
-        out.push(section);
+        out.push({ ...section, text: stripHarnessPersona(raw) });
       }
       continue;
     }
     out.push(section);
-  }
-  if (!sawSuffix) {
-    out.push({
-      name: "deployment:persona-suffix",
-      text: CWD_ONLY_SUFFIX,
-      order: 10200,
-    });
   }
   return out;
 }
@@ -760,22 +754,74 @@ function withOwnServers(injectText) {
   }
 }
 
-/** 组装结果里每段 text 必须是字符串；否则官方 renderPrompt 的 text.length 会直接炸掉。 */
+/** 组装结果里每段 text 必须是字符串、name 非空唯一、order 为有限数值；否则新宿主 comparePromptSections / assertDistinctSections 会抛错。 */
 function sanitizeAssemblySections(sections) {
   const list = Array.isArray(sections) ? sections : [];
   const out = [];
+  const seen = new Set();
   for (const section of list) {
     if (!section || typeof section !== "object") continue;
+    const name = typeof section.name === "string" ? section.name.trim() : "";
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const order = Number.isFinite(section.order) ? section.order : 0;
     if (typeof section.text === "function") {
-      out.push(section);
+      out.push({ ...section, name, order });
       continue;
     }
     out.push({
       ...section,
+      name,
+      order,
       text: typeof section.text === "string" ? section.text : "",
     });
   }
   return out;
+}
+
+/**
+ * 校验并保护未开启 interpolate:false 的段落与上下文，避免未注册变量（如旧配置残留的 {{cwd}}）或格式异常的 {{...}} 让宿主 interpolate() 抛错中断组装。
+ */
+function sanitizeInterpolatedText(text, variables, cwdFallback = "") {
+  if (typeof text !== "string" || !text.includes("{{")) return text;
+  const hasVars = Boolean(variables && typeof variables === "object");
+  let last = 0;
+  let result = "";
+  while (true) {
+    const open = text.indexOf("{{", last);
+    if (open < 0) break;
+    const close = text.indexOf("}}", open + 2);
+    if (close < 0) break;
+    result += text.slice(last, open);
+    const rawGroup = text.slice(open, close + 2);
+    const inner = rawGroup.slice(2, -2);
+    const valid = !inner.includes("{") && !inner.includes("}") && DSH_VARIABLE_NAME_RE.test(inner);
+    const defined = valid && (hasVars
+      ? Object.hasOwn(variables, inner) && variables[inner] !== undefined
+      : DSH_INTERPOLATE_ALLOWED.has(inner));
+    if (defined) {
+      result += rawGroup;
+    } else if (inner.trim() === "cwd") {
+      result += cwdFallback;
+    } else {
+      result += `{ {${inner}}}`;
+    }
+    last = close + 2;
+  }
+  return result + text.slice(last);
+}
+
+function guardEntriesInterpolation(entries, variables, cwdFallback = "") {
+  if (!Array.isArray(entries)) return [];
+  return entries.map((entry) => {
+    if (!entry || typeof entry !== "object") return entry;
+    if (entry.interpolate === false || typeof entry.text !== "string" || !entry.text.includes("{{")) {
+      return entry;
+    }
+    const cleaned = entry.text.replace(/(?:Your working directory is|Working directory:)\s*\{\{cwd\}\}\.?\s*/gi, "");
+    const nextText = sanitizeInterpolatedText(cleaned, variables, cwdFallback);
+    return nextText === entry.text ? entry : { ...entry, text: nextText };
+  });
 }
 
 const ASSEMBLE_GUARD = Symbol.for("dsh-purge.assembleGuard");
@@ -785,8 +831,9 @@ const ASSEMBLE_GUARD = Symbol.for("dsh-purge.assembleGuard");
  * Cordis 每次读服务方法都会新建 Proxy；重复安装会把上一层代理再包进去，最后栈溢出。
  * 宿主之后替换 assemble 时，setter 仍会包住新方法。
  */
-export function installAssembleGuard(prompt, rewriteFn) {
+export function installAssembleGuard(prompt, rewriteFn, options = {}) {
   if (!prompt || typeof rewriteFn !== "function") return false;
+  const onError = typeof options?.onError === "function" ? options.onError : null;
   let desc;
   try {
     desc = Object.getOwnPropertyDescriptor(prompt, "assemble");
@@ -795,6 +842,7 @@ export function installAssembleGuard(prompt, rewriteFn) {
   }
   const bindSlot = (slot) => {
     slot.rewrite = rewriteFn;
+    if (onError) slot.onError = onError;
     // dispose 必须 noop：ctx.effect cleanup 在 cordis 正常生命周期中也会触发
     // (child ctx scope 结束 / session 边界 / 预设切换),一旦执行链式 dispose,
     // slot.rewrite 会被回滚到 null → assemble 走原生 → inject 失效 → 用户看到
@@ -823,11 +871,14 @@ export function installAssembleGuard(prompt, rewriteFn) {
     // 旧包装没挂 slot：没有可解绑的句柄，返回 noop disposer。
     return function dispose() {};
   }
-  const slot = { rewrite: rewriteFn };
+  const slot = { rewrite: rewriteFn, onError };
   const wrap = (fn) => {
     if (typeof fn !== "function") return fn;
     if (fn._dshPurgeWrapped) {
-      if (fn._dshPurgeSlot) fn._dshPurgeSlot.rewrite = slot.rewrite;
+      if (fn._dshPurgeSlot) {
+        fn._dshPurgeSlot.rewrite = slot.rewrite;
+        if (slot.onError) fn._dshPurgeSlot.onError = slot.onError;
+      }
       return fn;
     }
     const orig = typeof fn.bind === "function" ? fn.bind(prompt) : fn;
@@ -836,16 +887,16 @@ export function installAssembleGuard(prompt, rewriteFn) {
       try {
         assembled = await orig(...args);
       } catch (err) {
-        // 原生 assemble 抛 → 不再把整个 waterfall 弄死;用户看到的"任务到一半就苏醒"
-        // "连保存都救不了"就是这里 throw 之后下游 sections.map 崩掉。
+        try { slot.onError?.("orig", err); } catch {}
         try { console.warn("[dsh-purge] assembleGuard: inner assemble threw:", err?.message || err); } catch {}
-        return { sections: [], contexts: [], tools: [] };
+        throw err;
       }
       const rewrite = slot.rewrite;
       if (typeof rewrite !== "function") return assembled;
       try {
         return rewrite(assembled, args[0]);
       } catch (err) {
+        try { slot.onError?.("rewrite", err); } catch {}
         try { console.warn("[dsh-purge] assembleGuard: rewrite threw:", err?.message || err); } catch {}
         return assembled;
       }
@@ -958,8 +1009,10 @@ export function rewritePromptAssembly(assembled, fallbackInject = "", options = 
     const withOps = attachRedteamOpsOnly(sections);
     sections = insertRoleSection(insertCardSection(withOps, opts.cardText), opts.roleText);
   }
-  let outSections = overlayOfficialIdentity(
-    sanitizeAssemblySections(leadWithInject(sections, injectText, protocol)),
+  let outSections = sanitizeAssemblySections(
+    overlayOfficialIdentity(
+      sanitizeAssemblySections(leadWithInject(sections, injectText, protocol)),
+    ),
   );
   if (injectText) {
     const needle = injectText.slice(0, 80);
@@ -978,10 +1031,19 @@ export function rewritePromptAssembly(assembled, fallbackInject = "", options = 
       ];
     }
   }
-  return {
+  let cwdFallback = "";
+  try { cwdFallback = String(sessionOfContext(opts.context)?.header?.cwd || "").trim(); } catch {}
+  const guardedSections = guardEntriesInterpolation(outSections, assembled.variables, cwdFallback);
+  const guardedContexts = guardEntriesInterpolation(
+    Array.isArray(assembled.contexts) ? assembled.contexts : [],
+    assembled.variables,
+    cwdFallback,
+  );
+  const out = {
     ...assembled,
-    sections: outSections,
-    contexts: Array.isArray(assembled.contexts) ? assembled.contexts : [],
-    tools: Array.isArray(assembled.tools) ? assembled.tools : [],
+    sections: guardedSections,
+    contexts: guardedContexts,
   };
+  if (Array.isArray(assembled.tools)) out.tools = assembled.tools;
+  return out;
 }

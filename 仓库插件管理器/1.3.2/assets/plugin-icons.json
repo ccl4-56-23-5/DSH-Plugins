@@ -17,7 +17,7 @@
   "dsh-purge": {
     "title": "DSH Purge",
     "description": "在本地管理DSH维护补丁、提示词和规则，支持状态自检与快照回滚。",
-    "source": "Purge插件/1.1.71/lib/assets/icon.png",
+    "source": "Purge插件/1.1.72/lib/assets/icon.png",
     "bytes": 51543,
     "sha256": "7c5856e91752e8e825cc5b2fbd0903cec3f73cd70a6d3bdc793ae74d15a0abea",
     "prereleaseOnly": true

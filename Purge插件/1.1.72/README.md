@@ -20,10 +20,14 @@
 4. **代码静态扫描结论**
    - 全量代码零 `eval` / `new Function` / `vm.runIn*`、零遥测上报、零浏览器 Cookie / SSH 密钥 / 凭据窃取行为。
 
+5. **适配新版 DSH 宿主提示词组装契约（1.1.72+2）**
+   - 移除 `cordis.patch.yml` 与 `overlayOfficialIdentity` 中已废弃的 `{{cwd}}` 变量引用（新版宿主由 `working-directory` 服务通过非插值上下文注入目录），并对组装段落与上下文补齐变量插值保护、段名唯一性与有限排序校验。
+   - 修复 `installAssembleGuard` 吞没宿主组装异常并返回缺失 `systemUpdates()` 兜底对象导致的 `assembly.systemUpdates is not a function or its return value is not iterable` 报错。
+
 ## 安装方式
 
-- **DSH 插件管理**：下载 `dsh-purge-1.1.71.tgz`，在 DSH 插件页本地添加安装。
-- **Windows 安装脚本**：将 `dsh-purge-1.1.71.tgz`、`release-manifest.json` 与 `Install-DSH.ps1` 放在同一目录，退出正在运行的任务后执行：
+- **DSH 插件管理**：下载 `dsh-purge-1.1.72.tgz`，在 DSH 插件页本地添加安装。
+- **Windows 安装脚本**：将 `dsh-purge-1.1.72.tgz`、`release-manifest.json` 与 `Install-DSH.ps1` 放在同一目录，退出正在运行的任务后执行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-DSH.ps1

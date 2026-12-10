@@ -18,7 +18,7 @@ for(const plugin of plugins()) {
   }
   if(plugin.pkg.name==='dsh-purge') {
     commands[0]=['--test','test/purge-security.test.mjs'];
-    for(const file of ['lib/index.js','lib/core.js','lib/update.js','lib/table-read.js']) commands.push(['--check',file]);
+    for(const file of ['lib/index.js','lib/identity.js','lib/core.js','lib/update.js','lib/table-read.js']) commands.push(['--check',file]);
   }
   for(const args of commands) {
     const result=spawnSync(process.execPath,args,{cwd:plugin.path,stdio:'inherit'});

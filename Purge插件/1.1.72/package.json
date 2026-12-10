@@ -1,7 +1,7 @@
 {
   "name": "dsh-purge",
-  "version": "1.1.71",
-  "releaseVersion": "1.1.71+1",
+  "version": "1.1.72",
+  "releaseVersion": "1.1.72+2",
   "description": "DSH Purge 离线审计安全版：保留原版宿主维护补丁、提示词/规则管理、状态自检与快照回滚，移除联网自动更新、加密混淆层与红队渗透技能。",
   "type": "module",
   "main": "lib/index.js",
@@ -71,5 +71,5 @@
   "engines": {
     "node": ">=18"
   },
-  "dshTarget": "0.2.0-rc.2"
+  "dshTarget": "0.2.3-alpha.2"
 }
