@@ -29,7 +29,7 @@ async function readBody(req) {
   const chunks = []; let length = 0
   for await (const chunk of req) {
     const bytes = Buffer.from(chunk); length += bytes.length
-    if (length > 512 * 1024) throw fault('请求超过512KiB。', 413, 'BODY_TOO_LARGE')
+    if (length > 8 * 1024 * 1024) throw fault('请求超过8MiB。', 413, 'BODY_TOO_LARGE')
     chunks.push(bytes)
   }
   let result

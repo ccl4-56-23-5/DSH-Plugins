@@ -475,3 +475,35 @@ test('native thinking route uses same origin credential reference, correct URL, 
  await assert.rejects(f.controller.native({expectedRevision:(await f.controller.state()).revision,provider:'existing'}),e=>e.code==='NO_NATIVE_ROUTE');
  assert.deepEqual(f.providers['existing-claude'],p);
 });
+
+test('live directories merge public and private models past 500 with isolated credentials and prices', async()=>{
+  const f=fixture(), calls=[]
+  const controller=createController(f.ctx,f.filename,{openAIModelSpecs,fetchModelList:async(url,opt)=>{
+    calls.push([new URL(url).pathname,opt.headers.authorization,opt.redirect])
+    if(url.endsWith('/api/pricing'))return Response.json({data:[{model_name:'MiniMax-M4',quota_type:0,model_ratio:0.4,completion_ratio:3.875},{model_name:'image',quota_type:1,model_price:0.12}]})
+    if(url.endsWith('/subscription'))return Response.json({hard_limit_usd:12})
+    if(url.endsWith('/usage'))return Response.json({total_usage:125})
+    return Response.json({data:Array.from({length:560},(_,i)=>({id:'model-'+i})).concat({id:'MiniMax-M4'})})
+  }})
+  const found=await controller.discover({api:draft.api,baseURL:'https://api.apiyi.com/v1',apiKey:'test-value'})
+  assert.equal(found.models.length,562)
+  assert.equal(found.balance,'剩余额度 $10.75')
+  assert.deepEqual(found.quotes,[['MiniMax-M4','输入 $0.8 · 输出 $3.1 / 百万Token'],['image','公开目录 · $0.12 / 次']])
+  assert.ok(calls.every(([path,auth,redirect])=>redirect==='error' && auth===(path==='/api/pricing'?undefined:'Bearer test-value')))
+  assert.equal(validateSource({...draft,models:found.models}).models.length,562)
+})
+test('OpenRouter keeps M4 when credits denied, zero key limit is distinct, DeepSeek preserves currencies',async()=>{
+  const f=fixture()
+  const controller=createController(f.ctx,f.filename,{openAIModelSpecs,fetchModelList:async url=>{
+    if(url.endsWith('/models'))return Response.json({data:[{id:'minimax/minimax-m4',pricing:{prompt:'0.0000008',completion:'0.0000031'},context_length:100000,top_provider:{max_completion_tokens:8000}}]})
+    if(url.endsWith('/key'))return Response.json({data:{limit_remaining:0}})
+    if(url.endsWith('/balance'))return Response.json({balance_infos:[{currency:'CNY',total_balance:'2.5'},{currency:'USD',total_balance:'0'}]})
+    return new Response(null,{status:403})
+  }})
+  const sync=baseURL=>controller.discover({baseURL,api:draft.api,apiKey:'test-value'})
+  const r=await sync('https://openrouter.ai/api/v1')
+  assert.equal(r.balance,'密钥剩余额度 $0')
+  assert.equal(r.models[0].maxTokens,8000)
+  assert.deepEqual(r.quotes,[['minimax/minimax-m4','公开目录 · 输入 $0.8 · 输出 $3.1 / 百万Token']])
+  assert.equal((await sync('https://api.deepseek.com')).balance,'余额 2.5 CNY · 余额 0 USD')
+})

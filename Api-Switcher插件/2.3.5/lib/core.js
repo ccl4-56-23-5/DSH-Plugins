@@ -1,3 +1,4 @@
+import { directory, price } from './directory.js'
 import { reasoningCapability, reasoningMode, reasoningStamp, applyReasoning, publicReasoning, nativeReasoningGroups } from './reasoning.js'
 import { createHash } from 'node:crypto'
 import { readMetadata, writeMetadata } from './store.js'
@@ -7,8 +8,8 @@ import { apiyiCatalog, mimoCatalog, catalogFor, normalizeDiscovered, limitFields
 import { createOpenAIModelSpecs, isOfficialOpenAI } from './openai-model-specs.js'
 export { apiyiCatalog, mimoCatalog } from './capabilities.js'
 
-export const VERSION = '2.3.4'
-export const RELEASE_VERSION = VERSION + '+14'
+export const VERSION = '2.3.5'
+export const RELEASE_VERSION = VERSION + '+15'
 const openAIModelListURL = 'https://api.openai.com/v1/models'
 export const protocols = [
   { id: 'openai-completions', name: 'OpenAI Chat Completions' },
@@ -18,6 +19,7 @@ export const protocols = [
 export const presets = [
   { id: 'apiyi', name: 'API易', website: 'https://api.apiyi.com', baseURL: 'https://api.apiyi.com/v1', api: 'openai-completions', catalog: 'apiyi', defaultModel: 'gpt-5.4-mini', docs: 'https://docs.apiyi.com/getting-started' },
   { id: 'mimo', name: '小米MiMo', website: 'https://platform.xiaomimimo.com', baseURL: 'https://api.xiaomimimo.com/v1', api: 'openai-completions', catalog: 'mimo', defaultModel: 'mimo-v2.6-flash', docs: mimoCatalog.source },
+  { id: 'openrouter', name: 'OpenRouter', baseURL: 'https://openrouter.ai/api/v1', api: 'openai-completions' },
   { id: 'deepseek', name: 'DeepSeek', baseURL: 'https://api.deepseek.com', api: 'openai-completions' },
   { id: 'openai', name: 'OpenAI兼容接口', baseURL: 'https://api.openai.com/v1', api: 'openai-completions' },
   { id: 'anthropic', name: 'Anthropic', baseURL: 'https://api.anthropic.com', api: 'anthropic-messages' },
@@ -51,7 +53,7 @@ export function validateSource(input) {
   const name = cleanText(input.name, '来源名称', 100)
   if (!protocols.some(p => p.id === input.api)) throw fault('请选择受支持的API协议。')
   const baseURL = validateEndpoint(input.baseURL)
-  if (!Array.isArray(input.models) || input.models.length === 0 || input.models.length > 500) throw fault('请配置1至500个模型。')
+  if (!Array.isArray(input.models) || input.models.length === 0 || input.models.length > 5000) throw fault('请配置1至5000个模型。')
   const seen = new Set()
   const models = input.models.map(model => {
     const id = cleanText(model?.id, '模型ID', 200)
@@ -353,7 +355,7 @@ export function createController(ctx, stateFile, options = {}) {
     if (input.name !== undefined) value.name = cleanText(input.name, '供应商名称', 100)
     if (input.website !== undefined) value.website = input.website === '' ? '' : validateEndpoint(input.website)
     if (input.enabledModels !== undefined) {
-      if (!Array.isArray(input.enabledModels) || input.enabledModels.length > 500 || input.enabledModels.some(id => typeof id !== 'string' || !source.models.some(m => m.id === id))) throw fault('启用模型列表无效。')
+      if (!Array.isArray(input.enabledModels) || input.enabledModels.length > 5000 || input.enabledModels.some(id => typeof id !== 'string' || !source.models.some(m => m.id === id))) throw fault('启用模型列表无效。')
       value.enabledModels = [...new Set(input.enabledModels)]
     }
     return value
@@ -601,7 +603,7 @@ export function createController(ctx, stateFile, options = {}) {
         } catch {}
         const newestFirst = data.sort((a, b) => (Number(b?.created) || 0) - (Number(a?.created) || 0))
         await openAISpecs.refresh(newestFirst.map(model => model?.id), true)
-        const models = normalizeDiscovered(newestFirst.map(model => ({ ...known.get(model?.id), ...model })), baseURL).slice(0, 500).map(model => {
+        const models = normalizeDiscovered(newestFirst.map(model => ({ ...known.get(model?.id), ...model })), baseURL).map(model => {
           const spec = providerSpec(baseURL, model.id, input.api)
           if (!spec) return model
           return {
@@ -619,9 +621,28 @@ export function createController(ctx, stateFile, options = {}) {
             : 'OpenAI实时目录未返回可用模型，请核对API项目权限。'
         }
       }
-      if (stored?.apiKeyEnv) storedKey = (await credentials?.resolve(stored.apiKeyEnv))?.value
-      const models = normalizeDiscovered(await ctx.llm.discoverModels(pi.ns, { ...(provider ? { provider } : {}), api: input.api, baseURL, ...(apiKey ? { apiKey } : {}) }, signal), baseURL).slice(0, 500)
-      return { models, ...models.length ? {} : { message: '接口未返回模型；仍可手工输入模型ID。' } }
+      if (!apiKey && stored?.apiKeyEnv) storedKey = (await credentials?.resolve(stored.apiKeyEnv))?.value ?? process.env[stored.apiKeyEnv]
+      const key = apiKey || storedKey?.trim() || new Headers(stored?.headers).get('authorization')?.match(/^Bearer +([^ ]+)$/i)?.[1]
+      const live = await directory(baseURL, key, fetchModelList, signal)
+      let rows = live?.models, message = live?.warning
+      if (!rows?.length) {
+        try {
+          rows = await ctx.llm.discoverModels(pi.ns, { ...(provider ? { provider } : {}), api: input.api, baseURL, ...(apiKey ? { apiKey } : {}) }, signal)
+        } catch (error) {
+          if (catalogFor(baseURL) !== apiyiCatalog) throw error
+        }
+        if (live) message = '实时目录不可用，使用DSH目录。'
+        if (!rows?.length && catalogFor(baseURL) === apiyiCatalog) {
+          rows = apiyiCatalog.models.map(m=>({...m,publicOnly:true}))
+          message = '实时目录不可用，使用内置目录。'
+        }
+      }
+      const models = normalizeDiscovered(rows, baseURL)
+      const quotes = rows.flatMap(r=>{
+        const rate = price(r)
+        return typeof r?.id === 'string' && (rate || r.publicOnly) ? [[r.id,[r.publicOnly && '公开目录',rate].filter(Boolean).join(' · ')]] : []
+      })
+      return { models, quotes, balance:live?.balance, message:models.length ? message : '接口未返回模型，仍可手工输入模型ID。' }
     } catch (error) { throw fault(safeMessage(error, [apiKey, storedKey]), 400, 'DISCOVERY_FAILED') }
   }
   function withReasoningDefault(config) {

@@ -44,7 +44,7 @@ export default async function publish({github,context,core}) {
     const assets=names.map(name=>({name,data:readFileSync(join(plugin.releaseDirectory,name))}));
     assets.push({name:sourceName,data:readFileSync(sourcePath)});
     assets.push({name:'SHA256SUMS.txt',data:Buffer.from(assets.map(item=>`${hash(item.data)}  ${item.name}`).join('\n')+'\n')});
-    const body=isUsage ? '基于HaoyueQin/dsh-usage-statistics-panel0.3.2的MIT定制版。替换现有使用统计并保留历史数据与设置；保留左上角入口和方块热力图，移除缓存命中率折线、百分比轴与图例，新增透明大肥鱼Logo。详见源码README和VALIDATION；Windows ZIP内含安装器、TGZ、manifest与校验文件。' : isApi ? '补齐OpenAI官方模型的上下文容量、输入与输出上限、图片输入和思考档位。GPT-6.2 Astra和Sol支持1,050,000tokens上下文及五档思考。同步时读取并缓存OpenAI公开规格。提供DSH安装TGZ、Windows ZIP、源码和SHA-256。' : '新增最高指令透明logo和插件图标，右下角使用与Api-Switcher一致的大肥鱼角色。提示词保存与会话桥沿用1.1.1；通过宿主、图片路由和打包检查。下载TGZ与Install-DSH.ps1放在同一目录，退出DSH后运行安装器。真实模型的历史验收范围见源码docs/VALIDATION.md。';
+    const body=isUsage ? '基于HaoyueQin/dsh-usage-statistics-panel0.3.2的MIT定制版。替换现有使用统计并保留历史数据与设置；保留左上角入口和方块热力图，移除缓存命中率折线、百分比轴与图例，新增透明大肥鱼Logo。详见源码README和VALIDATION；Windows ZIP内含安装器、TGZ、manifest与校验文件。' : isApi ? 'API易和OpenRouter同步实时模型与公开参考价，公开模型不保证账户有权调用。同步时查询支持的余额或额度，按次和按百万Token分别显示，实际扣费以分组、阶梯和供应商账单为准。' : '新增最高指令透明logo和插件图标，右下角使用与Api-Switcher一致的大肥鱼角色。提示词保存与会话桥沿用1.1.1；通过宿主、图片路由和打包检查。下载TGZ与Install-DSH.ps1放在同一目录，退出DSH后运行安装器。真实模型的历史验收范围见源码docs/VALIDATION.md。';
     const releaseBody=isRepo
       ? '鲸鲸插件仓库 '+(plugin.pkg.releaseVersion||plugin.version)+' 测试版。补齐蓝奏云和DSH Purge的原版图标、名称与功能说明。已安装的仓库插件在离线或切换更新频道后仍可查看，卡片图标随包提供。'
       : isPurge
