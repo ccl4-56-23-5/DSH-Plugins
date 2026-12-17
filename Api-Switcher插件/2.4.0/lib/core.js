@@ -1,3 +1,4 @@
+import { createFeedback, outputCeiling, guardDirectory, diagnose } from './feedback.js'
 import { directory, price } from './directory.js'
 import { reasoningCapability, reasoningMode, reasoningStamp, applyReasoning, publicReasoning, nativeReasoningGroups } from './reasoning.js'
 import { createHash } from 'node:crypto'
@@ -8,8 +9,8 @@ import { apiyiCatalog, mimoCatalog, catalogFor, normalizeDiscovered, limitFields
 import { createOpenAIModelSpecs, isOfficialOpenAI } from './openai-model-specs.js'
 export { apiyiCatalog, mimoCatalog } from './capabilities.js'
 
-export const VERSION = '2.3.5'
-export const RELEASE_VERSION = VERSION + '+15'
+export const VERSION = '2.4.0'
+export const RELEASE_VERSION = VERSION + '+16'
 const openAIModelListURL = 'https://api.openai.com/v1/models'
 export const protocols = [
   { id: 'openai-completions', name: 'OpenAI Chat Completions' },
@@ -92,6 +93,7 @@ export function safeMessage(error, secrets = []) {
 }
 
 export function createController(ctx, stateFile, options = {}) {
+  const feedback = createFeedback()
   const saveMetadata = options.writeMetadata || writeMetadata
   const fetchModelList = options.fetchModelList || globalThis.fetch
   const openAISpecs = options.openAIModelSpecs || createOpenAIModelSpecs(join(dirname(stateFile), 'openai-model-specs.json'))
@@ -170,6 +172,7 @@ export function createController(ctx, stateFile, options = {}) {
           evidence[field] = modes[field] === 'manual' ? 'manual' : modes[field] === 'default' ? 'host-default' : preferences.modelLimitEvidence?.[model.id]?.[field] || (catalog?.[field] ? catalog.source || catalog.limitEvidence?.[field] || 'catalog' : 'unknown')
         }
         return {
+        feedback: feedback.lookup(id,config,model.id), routeLimit:outputCeiling(config.baseURL,model.id),
         available: availableIds.has(model.id) && !modelError, modelError, discoveryEndpoint: config.baseURL, automaticLimits: Object.fromEntries(limitFields.filter(f => validLimit(catalog?.[f] ?? preferences.modelAutoLimits?.[model.id]?.[f])).map(f => [f,catalog?.[f] ?? preferences.modelAutoLimits?.[model.id]?.[f]])), limitModes: modes, limitEvidence: evidence, effectiveLimits, ...limits,
         capacityWarning: !raw ? undefined : !limits.contextWindow ? '未确认该线路上下文容量；DSH当前值可能是回退默认值。' : effectiveLimits.contextWindow !== limits.contextWindow ? '已配置容量与DSH当前生效值不同，请刷新并核对宿主。' : undefined,
         ...publicReasoning(preferences,configured || {id:model.id},config.baseURL,config.api,catalog,raw),
@@ -360,6 +363,24 @@ export function createController(ctx, stateFile, options = {}) {
     }
     return value
   }
+  async function repair(input) {
+    return serialize(async()=>{
+      const id = providerId(input.provider), model = cleanText(input.model,'模型ID',200)
+      const snapshot = await checked(input.expectedRevision), pi = requireWritable()
+      const profile = clone(pi.value.providers?.[id])
+      const row = profile?.models?.find(m=>m.id===model)
+      const shown = snapshot.sources.find(s=>s.id===id)?.models.find(m=>m.id===model)
+      const cap = Math.min(feedback.lookup(id,profile,model)?.ceiling ?? Infinity,outputCeiling(profile?.baseURL,model) ?? Infinity)
+      if (!row || !shown || !validLimit(cap) || input.limit !== cap || (row.contextWindow && cap>=row.contextWindow) ||
+          (row.maxTokens ?? shown.effectiveLimits.maxTokens ?? Infinity) <= cap)
+        throw fault('上限已变化或无需下调，请刷新后重试。',409,'LIMIT_CHANGED')
+      row.maxTokens = cap
+      const metadata = readMetadata(stateFile), pref = metadata.providers[id] || {}
+      metadata.providers[id] = {...pref,modelLimitModes:{...pref.modelLimitModes,[model]:{...pref.modelLimitModes?.[model],maxTokens:'manual'}}}
+      await persistProfiles(pi,[{op:'set',path:['providers',id],value:profile}],metadata)
+      return state()
+    })
+  }
   async function save(input) {
     return serialize(async () => {
       const source = validateSource(input.source)
@@ -391,9 +412,12 @@ export function createController(ctx, stateFile, options = {}) {
             else if (mode === 'auto') {
               delete entry[field]
               const evidence = draft.limitEvidence?.[field]
-              const discovered = evidence === 'discovery' && validLimit(draft[field]) && (!endpointChanged || draft.discoveryEndpoint === source.baseURL)
+              const discovered = (evidence === 'discovery' || evidence === 'route-limit' && field==='maxTokens' && draft[field]===outputCeiling(source.baseURL,m.id)) && validLimit(draft[field]) && (!endpointChanged || draft.discoveryEndpoint === source.baseURL)
               const n = discovered ? draft[field] : known?.[field] ?? (!endpointChanged ? pref.modelAutoLimits?.[m.id]?.[field] : undefined)
-              if (validLimit(n)) { entry[field] = n; modelAutoLimits[m.id][field] = n; modelLimitEvidence[m.id][field] = discovered ? 'discovery' : known?.source || known?.limitEvidence?.[field] || pref.modelLimitEvidence?.[m.id]?.[field] || 'catalog' }
+              const cap = field==='maxTokens' && outputCeiling(source.baseURL,m.id)
+              if (cap && (!validLimit(n) || n > cap) && (!entry.contextWindow || entry.contextWindow > cap)) {
+                entry[field] = cap; modelAutoLimits[m.id][field] = cap; modelLimitEvidence[m.id][field] = 'route-limit'
+              } else if (validLimit(n)) { entry[field] = n; modelAutoLimits[m.id][field] = n; modelLimitEvidence[m.id][field] = discovered ? evidence : known?.source || known?.limitEvidence?.[field] || pref.modelLimitEvidence?.[m.id]?.[field] || 'catalog' }
             } else {
               if (explicit && !validLimit(draft[field])) throw fault('手动Token限制需填写正整数。')
               if (!validLimit(entry[field])) throw fault('手动Token限制需填写正整数。')
@@ -539,10 +563,12 @@ export function createController(ctx, stateFile, options = {}) {
     testing.add(provider)
     const started = Date.now()
     const secrets = []
+    let testedSource
     try {
       const snapshot = await state()
       const source = snapshot.sources.find(s => s.id === provider)
       if (!source?.models.some(m => m.id === model)) throw fault('来源或模型不可用。')
+      testedSource = source
       if (source.credential.ref) secrets.push((await ctx.get('credentials')?.resolve(source.credential.ref))?.value)
       const info = await ctx.llm.resolveModelInfo?.(provider, model)
       const effort = info?.reasoning?.efforts?.some(v => v.id === 'off') ? { reasoningEffort: 'off' } : {}
@@ -554,8 +580,13 @@ export function createController(ctx, stateFile, options = {}) {
       }
       if (!finish || finish.kind !== 'stop') throw fault(finish?.failure?.message || (finish?.kind === 'max-tokens' ? '测试输出达到上限，未正常完成；请核对推理及输出预算。' : '模型流未正常完成。'), 400, finish?.failure?.code || 'INCOMPLETE_STREAM')
       if (!reply.trim()) throw fault('请求完成，但模型没有返回可见文本。', 400, 'EMPTY_RESPONSE')
+      feedback.tested(provider,testedSource,model)
       return { success: true, latencyMs: Date.now() - started, reply: safeMessage(reply, secrets), message: '已收到该来源的实际模型回复。' }
-    } catch (error) { return { success: false, latencyMs: Date.now() - started, message: safeMessage(error, secrets) } }
+    } catch (error) {
+      if (testedSource) feedback.tested(provider,testedSource,model,error)
+      const diagnostic = diagnose(error)
+      return { success:false, latencyMs:Date.now()-started, message:diagnostic?.label || safeMessage(error,secrets) }
+    }
     finally { testing.delete(provider) }
   }
   async function discover(input) {
@@ -637,17 +668,18 @@ export function createController(ctx, stateFile, options = {}) {
           message = '实时目录不可用，使用内置目录。'
         }
       }
-      const models = normalizeDiscovered(rows, baseURL)
+      const models = guardDirectory(normalizeDiscovered(rows, baseURL),baseURL)
       const quotes = rows.flatMap(r=>{
         const rate = price(r)
         return typeof r?.id === 'string' && (rate || r.publicOnly) ? [[r.id,[r.publicOnly && '公开目录',rate].filter(Boolean).join(' · ')]] : []
       })
-      return { models, quotes, balance:live?.balance, message:models.length ? message : '接口未返回模型，仍可手工输入模型ID。' }
+      const listing = live ? rows.filter(r=>typeof r?.publicOnly==='boolean').map(r=>[r.id,r.publicOnly?'公开目录':'账户目录']) : []
+      return { models, listing, quotes, balance:live?.balance, message:models.length ? message : '接口未返回模型，仍可手工输入模型ID。' }
     } catch (error) { throw fault(safeMessage(error, [apiKey, storedKey]), 400, 'DISCOVERY_FAILED') }
   }
-  function withReasoningDefault(config) {
+  function withReasoningDefault(config,profile=piView()?.value?.providers?.[config.provider]) {
     if(config.reasoningEffort!==undefined)return config
-    const profile=piView()?.value?.providers?.[config.provider],model=profile?.models?.find(m=>m.id===config.model)
+    const model=profile?.models?.find(m=>m.id===config.model)
     if(!model || profile.reasoning!==undefined)return config
     const pref=readMetadata(stateFile).providers[config.provider]||{}
     if(reasoningMode(pref,model)!=='auto')return config
@@ -674,5 +706,13 @@ export function createController(ctx, stateFile, options = {}) {
       return state();
     });
   }
-  return { initialize, state, save, activate, favorite, preferences, logo, remove, test, discover, withReasoningDefault, native, revealCredential }
+  function prepare(event,config) {
+    const profile = piView()?.value?.providers?.[config.provider]
+    return feedback.request(event,withReasoningDefault(config,profile),profile)
+  }
+  function received(source) {
+    if (!source?.provider || !source?.model) return
+    feedback.received(piView()?.value?.providers?.[source.provider],source)
+  }
+  return { feedback, repair, prepare, received, initialize, state, save, activate, favorite, preferences, logo, remove, test, discover, withReasoningDefault, native, revealCredential }
 }

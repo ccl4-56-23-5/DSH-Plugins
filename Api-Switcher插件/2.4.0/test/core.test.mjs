@@ -507,3 +507,65 @@ test('OpenRouter keeps M4 when credits denied, zero key limit is distinct, DeepS
   assert.deepEqual(r.quotes,[['minimax/minimax-m4','公开目录 · 输入 $0.8 · 输出 $3.1 / 百万Token']])
   assert.equal((await sync('https://api.deepseek.com')).balance,'余额 2.5 CNY · 余额 0 USD')
 })
+
+import { diagnose, guardDirectory } from '../lib/feedback.js'
+const m4='minimax/minimax-m4', routerURL='https://openrouter.ai/api/v1'
+test('M4 exact route caps discovery, saved automatic value and frozen agent proposals, preserving smaller budgets',async()=>{
+  const f=fixture()
+  const profile=f.providers.existing
+  profile.baseURL=routerURL
+  profile.models=[{id:m4,contextWindow:1000000,maxTokens:524288}]
+  const config=Object.freeze({provider:'existing',model:m4,maxTokens:524288})
+  assert.equal(f.controller.prepare({},config).maxTokens,262144)
+  assert.equal(f.controller.prepare({},{...config,maxTokens:4096}).maxTokens,4096)
+  assert.equal(f.controller.prepare({},{provider:'existing',model:m4}).maxTokens,262144)
+  assert.equal(f.controller.prepare({},{...config,model:m4+':free'}).maxTokens,524288)
+  const row=guardDirectory([{...profile.models[0],limitEvidence:{}}],routerURL)[0]
+  assert.equal(row.maxTokens,262144)
+  assert.equal(row.contextWindow,1000000)
+  const source={...draft,baseURL:routerURL,models:[{...row,limitModes:{contextWindow:'manual',maxTokens:'auto'}}]}
+  await f.controller.save({source,expectedRevision:(await f.controller.state()).revision})
+  assert.equal(f.providers[draft.id].models[0].maxTokens,262144)
+  profile.models[0].maxTokens=8192
+  assert.equal(f.controller.prepare({},config).maxTokens,8192)
+  profile.baseURL='https://openrouter.ai.example.org/api/v1'
+  assert.equal(f.controller.prepare({},config).maxTokens,524288)
+})
+test('diagnostics distinguish provisional policy, ZDR, credits, auth and context without retaining content',()=>{
+  for(const [message,label] of [['Filter by Provisional Providers','临时供应商'],['zdr-violation-by-account','零数据保留'],['insufficient_quota','余额'],['401','鉴权'],['context length exceeded max tokens > 500','上下文']]){
+    const d=diagnose({message:message+' private-data'})
+    assert.ok(d.label.includes(label));assert.equal(d.ceiling,undefined);assert.ok(!JSON.stringify(d).includes('private-data'))
+  }
+  for(const message of ['max tokens > 0','max tokens > 12.5','max tokens > 100000001','max tokens > 2,048','max tokens > 15k']) assert.equal(diagnose({message})?.ceiling,undefined)
+})
+test('repair only accepts the matching failed step and exact latest ceiling, retains manual override after re-reading',async()=>{
+  const f=fixture(),profile=f.providers.existing,model='old-model'
+  profile.models[0].maxTokens=600000
+  profile.models[0].contextWindow=1000000
+  const event={agent:{},turn:2,step:3,provider:'existing'}
+  const failure={message:'Minimax midstream error: invalid params, model[MiniMax-M4] does not support max tokens > 262144'}
+  f.controller.prepare(event,{provider:'existing',model})
+  f.controller.feedback.failed({...event,step:2,failure})
+  assert.equal(f.controller.feedback.lookup('existing',profile,model),undefined)
+  f.controller.feedback.failed({...event,failure})
+  const input={provider:'existing',model,expectedRevision:(await f.controller.state()).revision,limit:262144}
+  await assert.rejects(f.controller.repair({...input,limit:100}),e=>e.code==='LIMIT_CHANGED')
+  const next=await f.controller.repair(input)
+  const row=next.sources.find(s=>s.id==='existing').models[0]
+  assert.equal(row.limitModes.maxTokens,'manual')
+  assert.deepEqual(f.providers.existing,{...profile,models:[{...profile.models[0],maxTokens:262144}]})
+  await assert.rejects(f.controller.repair(input),e=>e.code==='CONFLICT')
+  assert.equal(f.calls.length,0)
+  f.controller.received({provider:'existing',model})
+  assert.equal(f.controller.feedback.lookup('existing',profile,model).ok,true)
+  assert.equal(f.controller.feedback.lookup('existing',{...profile,baseURL:routerURL},model),undefined)
+})
+test('test success, failure and later success replace only this model status',async()=>{
+  const f=fixture(),input={provider:'existing',model:'old-model'}
+  for(const mode of ['ok','error','ok']){
+    f.streamMode(mode)
+    await f.controller.test(input)
+    const row=(await f.controller.state()).sources.find(s=>s.id==='existing').models[0]
+    assert.equal(!!row.feedback.ok,mode!=='error')
+  }
+})

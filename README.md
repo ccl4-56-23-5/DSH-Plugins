@@ -4,7 +4,7 @@
 
 | 插件 | 版本 | 功能 | 安装包 |
 | --- | --- | --- | --- |
-| [api-switcher](Api-Switcher插件/2.3.5/README.md) | [2.3.5+15测试版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/api-switcher-v2.3.5) · 2.3.4+14稳定版 | 管理API供应商、同步OpenAI实时模型和能力规格、在会话中搜索和切换模型 | [稳定版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/api-switcher-v2.3.4) |
+| [api-switcher](Api-Switcher插件/2.4.0/README.md) | [2.4.0+16测试版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/api-switcher-v2.4.0) · 2.3.4+14稳定版 | 管理API供应商、同步OpenAI实时模型和能力规格、在会话中搜索和切换模型 | [稳定版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/api-switcher-v2.3.4) |
 | [最高指令](最高指令插件/1.1.2/README.md) | 1.1.2 | 编辑全局系统提示词，保存原文，随时启停 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/top-directive-v1.1.2) |
 | [使用统计·大肥鱼定制版](Token用量插件/1.0.0/README.md) | 1.0.0 | 查看 Token 用量、活跃热力图、模型与供应商占比 | [下载](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/token-usage-v1.0.0) |
 | [蓝奏云](蓝奏云插件/0.2.0/README.md) | 0.2.0+2测试版 | 控制桥扩展，从DSH登录蓝奏云并按目录上传和移动文件 | [测试版](https://github.com/ccl4-56-23-5/DSH-Plugins/releases/tag/lanzou-v0.2.0) |

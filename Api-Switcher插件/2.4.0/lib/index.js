@@ -15,10 +15,18 @@ export function apply(ctx, config = {}) {
   initialize().catch(() => {})
   // Keep the provider's old default when a conversation has no explicit choice.
   // This changes request controls before prepareCall; it never wraps token streams.
+  ctx.on?.('agent/request-error', async (event, next) => {
+    try { controller.feedback.failed(event) } catch {}
+    return next()
+  })
+  ctx.on?.('session/event', (_, event) => {
+    if(event?.type !== 'assistant/message') return
+    try { controller.received(event.data?.message?.source) } catch {}
+  })
   ctx.on?.('agent/request', async (_event, next) => {
     const config = await next()
     await initialize()
-    return controller.withReasoningDefault(config)
+    return controller.prepare(_event, config)
   })
   ctx.inject(['webServer'], webCtx => webCtx.effect(() => {
     const route = buildRoute(controller), handle = route.handler
